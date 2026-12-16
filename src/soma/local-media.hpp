@@ -53,7 +53,7 @@ struct MediaCapabilities {
 			return {};
 		MediaCapabilities c;
 		bool text = false;
-		for (const auto &v : rows) {
+		for (const auto v : rows) {
 			if (!v.isString() || v.toString().size() > 64)
 				return {};
 			auto s = v.toString();
@@ -101,7 +101,7 @@ inline QJsonArray local_media_message(const QString &prompt, const QList<LocalMe
 			images.append(part);
 	}
 	images.append(QJsonObject{{"type", "text"}, {"text", prompt}});
-	for (const auto &v : audio)
+	for (const auto v : audio)
 		images.append(v);
 	return images;
 }

@@ -86,7 +86,7 @@ inline bool valid_construction(const QString &op, const QJsonValue &value,
 	QStringList names;
 	if (create)
 		names.append(o.value("name").toString());
-	for (const auto &v : layers) {
+	for (const auto v : layers) {
 		const auto l = v.toObject();
 		const auto kind = l.value("kind").toString(), name = l.value("name").toString();
 		if (!v.isObject() || !kinds.contains(kind) || !construction_name(name) ||

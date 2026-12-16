@@ -75,7 +75,7 @@ inline QJsonObject youtube_search_results(const QByteArray &bytes)
 	const auto clean = [](QString s, int n) {
 		return s.remove(QChar(0)).simplified().left(n);
 	};
-	for (const auto &entry : doc.object().value("entries").toArray()) {
+	for (const auto entry : doc.object().value("entries").toArray()) {
 		const auto o = entry.toObject();
 		const auto id = o.value("id").toString();
 		static const QRegularExpression videoId("^[A-Za-z0-9_-]{11}$");
@@ -111,10 +111,10 @@ inline bool search_proposal_grounded(const QString &proposal, const QJsonObject 
 	if (!construction_tool_names().contains(action.value("op").toString()))
 		return false;
 	QSet<QString> urls;
-	for (const auto &v : result.value("videos").toArray())
+	for (const auto v : result.value("videos").toArray())
 		urls.insert(v.toObject().value("url").toString());
 	bool media = false;
-	for (const auto &v : action.value("value").toObject().value("layers").toArray()) {
+	for (const auto v : action.value("value").toObject().value("layers").toArray()) {
 		const auto o = v.toObject();
 		const auto kind = o.value("kind");
 		if (kind != "browser" && kind != "streaming_media")

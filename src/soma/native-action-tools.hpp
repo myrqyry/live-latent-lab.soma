@@ -70,7 +70,7 @@ inline bool valid_transform_value(const QJsonValue &v)
 			const auto sides = i.value().toArray();
 			if (!i.value().isArray() || sides.size() != 4)
 				return false;
-			for (const auto &side : sides) {
+			for (const auto side : sides) {
 				const double n = side.toDouble(-1);
 				if (!side.isDouble() || !std::isfinite(n) || n < 0 || n > 32768 || std::floor(n) != n)
 					return false;
@@ -167,7 +167,7 @@ inline QString decode_action_calls(const QJsonObject &response, const QJsonArray
 		return {};
 	QStringList seen;
 	QJsonArray actions;
-	for (const auto &v : calls) {
+	for (const auto v : calls) {
 		const auto call = v.toObject(), fn = call.value("function").toObject();
 		const auto name = fn.value("name").toString(), id = call.value("id").toString();
 		if (call.value("type") != "function" || id.isEmpty() || id.size() > 256 || seen.contains(id) ||
@@ -187,7 +187,7 @@ inline QString decode_action_calls(const QJsonObject &response, const QJsonArray
 			return {};
 		const auto target = obj.value("target"), value = obj.value("value");
 		bool listed = false;
-		for (const auto &entry : schema) {
+		for (const auto entry : schema) {
 			const auto def = entry.toObject().value("function").toObject();
 			if (def.value("name") == name) {
 				const auto ids = def.value("parameters")
@@ -208,7 +208,7 @@ inline QString decode_action_calls(const QJsonObject &response, const QJsonArray
 			if (calls.size() != 1)
 				return {};
 			QJsonArray modes;
-			for (const auto &entry : schema) {
+			for (const auto entry : schema) {
 				const auto def = entry.toObject().value("function").toObject();
 				if (def.value("name") == name)
 					modes = def.value("parameters")
@@ -230,7 +230,7 @@ inline QString decode_action_calls(const QJsonObject &response, const QJsonArray
 			if (calls.size() != 1)
 				return {};
 			QJsonArray types;
-			for (const auto &entry : schema) {
+			for (const auto entry : schema) {
 				const auto f = entry.toObject().value("function").toObject();
 				if (f.value("name") == name)
 					types = f.value("parameters")
@@ -255,7 +255,7 @@ inline QString decode_action_calls(const QJsonObject &response, const QJsonArray
 			if (calls.size() != 1)
 				return {};
 			QStringList engines;
-			for (const auto &entry : schema) {
+			for (const auto entry : schema) {
 				const auto def = entry.toObject().value("function").toObject();
 				if (def.value("name") != name)
 					continue;
@@ -271,7 +271,7 @@ inline QString decode_action_calls(const QJsonObject &response, const QJsonArray
 							   .toObject()
 							   .value("enum")
 							   .toArray();
-				for (const auto &v : types)
+				for (const auto v : types)
 					engines.append(v.toString());
 			}
 			if (!valid_shader_proposal(value, engines))
@@ -280,7 +280,7 @@ inline QString decode_action_calls(const QJsonObject &response, const QJsonArray
 			if (calls.size() != 1)
 				return {};
 			QStringList kinds;
-			for (const auto &entry : schema) {
+			for (const auto entry : schema) {
 				const auto def = entry.toObject().value("function").toObject();
 				if (def.value("name") != name)
 					continue;
@@ -302,7 +302,7 @@ inline QString decode_action_calls(const QJsonObject &response, const QJsonArray
 							   .toObject()
 							   .value("enum")
 							   .toArray();
-				for (const auto &v : types)
+				for (const auto v : types)
 					kinds.append(v.toString());
 			}
 			if (!valid_construction(name, value, kinds))

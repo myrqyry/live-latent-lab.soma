@@ -145,7 +145,7 @@ public:
 			names.append("create_visual_watcher");
 		}
 		QStringList seen;
-		for (const auto &v : tools) {
+		for (const auto v : tools) {
 			auto name = v.toObject().value("function").toObject().value("name").toString();
 			if (v.toObject().value("type") != "function" || !names.contains(name) || seen.contains(name))
 				return false;

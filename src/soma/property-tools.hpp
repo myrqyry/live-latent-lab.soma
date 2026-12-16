@@ -70,7 +70,7 @@ inline bool valid_property_edit(const QJsonValue &v)
 inline std::optional<QJsonObject> decode_property_read(const QJsonObject &response, const QJsonArray &schema)
 {
 	QJsonArray ids;
-	for (const auto &v : schema) {
+	for (const auto v : schema) {
 		const auto f = v.toObject().value("function").toObject();
 		if (f.value("name") == "read_plugin_properties")
 			ids = f.value("parameters")
@@ -109,7 +109,7 @@ inline bool property_proposal_grounded(const QString &proposal, const QJsonObjec
 {
 	const auto doc = QJsonDocument::fromJson(proposal.toUtf8());
 	const auto rows = doc.isArray() ? doc.array() : doc.isObject() ? QJsonArray{doc.object()} : QJsonArray{};
-	for (const auto &v : rows) {
+	for (const auto v : rows) {
 		const auto o = v.toObject();
 		if (o.value("op") != "set_plugin_property")
 			continue;
@@ -117,7 +117,7 @@ inline bool property_proposal_grounded(const QString &proposal, const QJsonObjec
 		if (rows.size() != 1 || o.value("target") != read.value("target"))
 			return false;
 		bool found = false;
-		for (const auto &p : read.value("properties").toArray()) {
+		for (const auto p : read.value("properties").toArray()) {
 			const auto r = p.toObject();
 			if (r.value("key") == edit.value("key") && r.value("current") == edit.value("before"))
 				found = true;

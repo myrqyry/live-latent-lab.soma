@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "date": "2026-12-06",
+  "cpu": "AMD Ryzen 7 7700",
+  "gpu": "NVIDIA GeForce RTX 2070 SUPER",
+  "gpu_total_mib": 8192,
+  "runtime_build": "llama-limn d7fe2c6, CUDA 12.9 Turing x64",
+  "model_bytes": 2841481184,
+  "scope": "single run per configuration, fixed prompts, requested layer counts; sampled process compute memory, not physical peak or device-wide usage",
+  "runs": [
+    {
+      "context": 1024,
+      "gpu_compute_memory": {
+        "interval_ms": 250,
+        "observed_queries": 38,
+        "sampled_peak_mib": 186,
+        "source": "nvidia-smi compute-apps, owned PID only",
+        "successful_queries": 38
+      },
+      "max_output_tokens": 64,
+      "model": "gemma-4-E2B-it-Q4_0.gguf",
+      "requested_gpu_layers": 0,
+      "runtime": "llama-server",
+      "samples": [
+        {
+          "elapsed_ms": 335,
+          "input_tokens": 16,
+          "output_tokens": 3,
+          "server_decode_tokens_per_second": 15.886380605906556
+        },
+        {
+          "elapsed_ms": 3663,
+          "input_tokens": 24,
+          "output_tokens": 56,
+          "server_decode_tokens_per_second": 16.041621883805572
+        },
+        {
+          "elapsed_ms": 4152,
+          "input_tokens": 26,
+          "output_tokens": 63,
+          "server_decode_tokens_per_second": 15.923027059900374
+        }
+      ],
+      "schema": 1,
+      "startup_ms": 1484,
+      "threads": 2
+    },
+    {
+      "context": 1024,
+      "gpu_compute_memory": {
+        "interval_ms": 250,
+        "observed_queries": 10,
+        "sampled_peak_mib": 1728,
+        "source": "nvidia-smi compute-apps, owned PID only",
+        "successful_queries": 10
+      },
+      "max_output_tokens": 64,
+      "model": "gemma-4-E2B-it-Q4_0.gguf",
+      "requested_gpu_layers": 99,
+      "runtime": "llama-server",
+      "samples": [
+        {
+          "elapsed_ms": 82,
+          "input_tokens": 16,
+          "output_tokens": 3,
+          "server_decode_tokens_per_second": 102.46951531919254
+        },
+        {
+          "elapsed_ms": 449,
+          "input_tokens": 24,
+          "output_tokens": 50,
+          "server_decode_tokens_per_second": 113.57420335808787
+        },
+        {
+          "elapsed_ms": 554,
+          "input_tokens": 26,
+          "output_tokens": 64,
+          "server_decode_tokens_per_second": 117.87334041820714
+        }
+      ],
+      "schema": 1,
+      "startup_ms": 1441,
+      "threads": 2
+    }
+  ]
+}

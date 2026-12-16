@@ -1,0 +1,12 @@
+{
+  "commit": "5bca83d05a50513774c6aa2d070ca797adff5b6f",
+  "files": {
+    "src/soma/interop/gpu-init-admission.hpp": {
+      "path": "src/common/gpu-init-admission.hpp",
+      "sha256": "d602849ad47f0efd117cf1ea7c8b713b7438b2d782dd9aa0f116ecd542fbee68"
+    }
+  },
+  "license": "GPL-3.0-only",
+  "repository": "https://github.com/myrqyry/live-latent-lab.sight",
+  "schema": 1
+}

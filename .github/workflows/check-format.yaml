@@ -1,0 +1,10 @@
+name: Check Code Formatting
+on:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  format:
+    uses: myrqyry/obs-plugin-ci/.github/workflows/format.yml@d6f3a2eac8057c805358daf2ec08b40be918f435
+    with:
+      check-cuda: true

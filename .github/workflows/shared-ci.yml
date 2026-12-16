@@ -1,0 +1,49 @@
+name: Shared Soma qualification
+on:
+  push:
+    branches: [master, main]
+    paths-ignore: ['**.md']
+  pull_request:
+    branches: [master, main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Linux qualification or opt-in native compile/package matrix
+        type: choice
+        options: [linux, linux-obs32, full]
+        default: linux
+      targets:
+        description: Optional comma-separated target subset (full permits native targets)
+        type: string
+        default: ""
+      obs-versions:
+        description: Optional comma-separated pinned OBS versions
+        type: string
+        default: ""
+permissions:
+  contents: read
+jobs:
+  build:
+    uses: myrqyry/obs-plugin-ci/.github/workflows/build.yml@b3f51698af8ba4019a5f567d9565617abaa3ab71
+    with:
+      module: live-latent-lab-soma
+      profile: ${{ inputs.profile || 'linux-obs32' }}
+      targets: ${{ inputs.targets || '' }}
+      obs-versions: ${{ inputs.obs-versions || '' }}
+      driver: caller
+      engine-revision: b3f51698af8ba4019a5f567d9565617abaa3ab71
+      minimum-tests: 18
+      linux-sdk-cache: true
+      linux-sdk-cache-recovery: true
+      retry-safe-artifacts: true
+      retry-safe-engine-artifacts: true
+      # The aggregate collector reuses a Linux engine bundle. Native-only
+      # runs still get each leg's archive verification.
+      collect-qualification: ${{ inputs.targets == '' || contains(inputs.targets, 'linux-x86_64') }}
+      required-paths: |
+        .github/scripts/ci-project.sh
+        .github/scripts/ci-native.py
+        tests
+        data
+        LICENSE

@@ -1,0 +1,206 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Soma OBS plugin build manifest",
+  "description": "Structural editor schema; the CMake validator additionally checks byte lengths, reserved names and build-specific constraints.",
+  "type": "object",
+  "required": [
+    "name",
+    "displayName",
+    "description",
+    "author",
+    "email",
+    "website",
+    "version",
+    "platformConfig",
+    "dependencies",
+    "starter"
+  ],
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+    },
+    "displayName": {
+      "$ref": "#/$defs/safeText"
+    },
+    "description": {
+      "$ref": "#/$defs/safeText"
+    },
+    "author": {
+      "$ref": "#/$defs/safeText"
+    },
+    "email": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/safeText"
+        },
+        {
+          "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+        }
+      ]
+    },
+    "website": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/safeText"
+        },
+        {
+          "pattern": "^https?://[^/@\\s]+(?:/[^\\s]*)?$"
+        }
+      ]
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^(?:0|[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])\\.(?:0|[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])\\.(?:0|[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$"
+    },
+    "platformConfig": {
+      "type": "object",
+      "required": [
+        "macos"
+      ],
+      "properties": {
+        "macos": {
+          "type": "object",
+          "required": [
+            "bundleId"
+          ],
+          "properties": {
+            "bundleId": {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/safeText"
+                },
+                {
+                  "pattern": "^[A-Za-z0-9]+(?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9]+(?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "dependencies": {
+      "type": "object",
+      "required": [
+        "obs-studio",
+        "prebuilt",
+        "qt6"
+      ],
+      "properties": {
+        "obs-studio": {
+          "$ref": "#/$defs/dependency"
+        },
+        "prebuilt": {
+          "$ref": "#/$defs/dependency"
+        },
+        "qt6": {
+          "$ref": "#/$defs/dependency"
+        }
+      }
+    },
+    "starter": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "features"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "type": "integer",
+          "const": 1
+        },
+        "features": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "native-dock"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 1
+        }
+      }
+    }
+  },
+  "$defs": {
+    "safeText": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "pattern": "^[^\\s\"\\\\;$`\\x00-\\x1f\\x7f](?:[^\"\\\\;$`\\x00-\\x1f\\x7f]*[^\\s\"\\\\;$`\\x00-\\x1f\\x7f])?$"
+    },
+    "hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "dependency": {
+      "type": "object",
+      "required": [
+        "version",
+        "baseUrl",
+        "label",
+        "hashes"
+      ],
+      "properties": {
+        "version": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/safeText"
+            },
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+            }
+          ]
+        },
+        "baseUrl": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/safeText"
+            },
+            {
+              "pattern": "^https://[^/@\\s]+(?:/[^\\s]*)?$"
+            }
+          ]
+        },
+        "label": {
+          "$ref": "#/$defs/safeText"
+        },
+        "hashes": {
+          "type": "object",
+          "required": [
+            "macos",
+            "windows-x64"
+          ],
+          "additionalProperties": {
+            "$ref": "#/$defs/hash"
+          }
+        },
+        "revision": {
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              }
+            ]
+          }
+        },
+        "debugSymbols": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/hash"
+          }
+        }
+      }
+    }
+  }
+}

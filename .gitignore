@@ -1,0 +1,22 @@
+/build/
+/build_*/
+/.deps/
+/.ccache/
+/release/
+/CMakeUserPresets.json
+/cmake/.CMakeBuildNumber
+*.lock.json
+.DS_Store
+__pycache__/
+*.pyc
+.env
+.env.*
+.venv/
+CMakeCache.txt
+CMakeFiles/
+/.meristem/local/
+/src/rust/pixels/target/
+
+# meristem:local-ignore:start
+.meristem/local/
+# meristem:local-ignore:end

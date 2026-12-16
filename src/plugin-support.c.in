@@ -1,0 +1,53 @@
+/*
+Live Latent Lab — Soma
+Derived from the OBS plugin template; original license grants retained.
+
+This program is free software; you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation; either version 2 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License along
+with this program. If not, see <https://www.gnu.org/licenses/>
+*/
+
+#include <plugin-support.h>
+#include <stdint.h>
+
+const char *PLUGIN_NAME = "@CMAKE_PROJECT_NAME@";
+const char *PLUGIN_VERSION = "@CMAKE_PROJECT_VERSION@";
+
+void obs_log(int log_level, const char *format, ...)
+{
+	char stack[512];
+	const size_t name_length = strlen(PLUGIN_NAME);
+	const size_t format_length = strlen(format);
+	char *prefixed = stack;
+	va_list args;
+	va_start(args, format);
+
+	/* Keep the format intact: libobs consumes the original arguments once. */
+	if (format_length > SIZE_MAX - 4 || name_length > SIZE_MAX - 4 - format_length) {
+		blogva(log_level, format, args);
+		va_end(args);
+		return;
+	}
+	const size_t length = name_length + format_length + 4;
+	if (length > sizeof stack)
+		prefixed = malloc(length);
+	if (prefixed) {
+		snprintf(prefixed, length, "[%s] %s", PLUGIN_NAME, format);
+		blogva(log_level, prefixed, args);
+	} else {
+		/* Logging should survive memory pressure, even without our prefix. */
+		blogva(log_level, format, args);
+	}
+	va_end(args);
+	if (prefixed != stack)
+		free(prefixed);
+}

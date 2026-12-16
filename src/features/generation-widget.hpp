@@ -86,7 +86,7 @@ public:
 			if (externalConfigured() && onUseExternalChat)
 				onUseExternalChat();
 		});
-		auto syncCatalog = [=, this] {
+		auto syncCatalog = [=] {
 			const bool enabled = runtime_->active() && !managed_->isChecked();
 			probe->setEnabled(enabled && !catalog_.busy());
 			list->setEnabled(enabled && !catalog_.busy() && list->count() > 0);
@@ -96,7 +96,7 @@ public:
 			external->setText(externalConfigured() ? "Use external model in Chat" :
 				managed_->isChecked() ? "Configure external server" : "Use external model in Chat");
 		};
-		auto invalidateCatalog = [=, this] {
+		auto invalidateCatalog = [=] {
 			catalog_.cancel();
 			list->clear();
 			discoveryStatus->clear();
@@ -110,7 +110,7 @@ public:
 		connect(key_, &QLineEdit::textChanged, this, invalidateCatalog);
 		connect(model_, &QLineEdit::textChanged, this, [=] { syncCatalog(); });
 		connect(managed_, &QCheckBox::toggled, this, invalidateCatalog);
-		connect(preset, &QComboBox::currentIndexChanged, this, [=, this](int index) {
+		connect(preset, &QComboBox::currentIndexChanged, this, [=](int index) {
 			const auto chosen = preset->itemData(index).toInt();
 			if (chosen && chosen != port_->value()) {
 				key_->clear(); // Do not transfer credentials to a different preset server.
@@ -119,11 +119,11 @@ public:
 			}
 		});
 		connect(list, &QComboBox::currentIndexChanged, this, [=] { syncCatalog(); });
-		connect(use, &QPushButton::clicked, this, [=, this] {
+		connect(use, &QPushButton::clicked, this, [=] {
 			if (use->isEnabled())
 				model_->setText(list->currentData().toString());
 		});
-		connect(probe, &QPushButton::clicked, this, [=, this] {
+		connect(probe, &QPushButton::clicked, this, [=] {
 			if (!probe->isEnabled())
 				return;
 			invalidateCatalog();

@@ -14,6 +14,9 @@
 #  pragma GCC diagnostic push
 #  pragma GCC diagnostic ignored "-Wmissing-field-initializers"
 #  pragma GCC diagnostic ignored "-Wunused-function"
+#  if defined(__APPLE__) && defined(__clang__)
+#    pragma clang diagnostic ignored "-Wdeprecated-declarations"
+#  endif
 #endif
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "stb/stb_image_write.h"

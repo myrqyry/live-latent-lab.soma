@@ -170,7 +170,7 @@ public:
 			else
 				embeddingResult->setPlainText("Media unsupported, model unavailable or busy.");
 		});
-		auto busy = [=, this](bool active) {
+		auto busy = [=](bool active) {
 			const bool keyValid=soma::MemoryClient::valid_key(key->text());
 			const bool collectionValid=soma::MemoryClient::valid_collection(collection->text());
 			const bool ready=runtime_->active()&&!active&&keyValid&&collectionValid;
@@ -190,8 +190,8 @@ public:
 			ingest->setToolTip(!keyValid||!collectionValid?reason:"Enter text (up to 32768 UTF-8 bytes) and document provenance.");
 		};
 		for(auto *field:{key,collection,source})
-			connect(field,&QLineEdit::textChanged,this,[=,this]{busy(runtime_->memoryBusy());});
-		connect(input,&QPlainTextEdit::textChanged,this,[=,this]{busy(runtime_->memoryBusy());});
+			connect(field,&QLineEdit::textChanged,this,[=]{busy(runtime_->memoryBusy());});
+		connect(input,&QPlainTextEdit::textChanged,this,[=]{busy(runtime_->memoryBusy());});
 		busy(false);
 		auto complete = [output, busy](QJsonObject result, QString error) {
 			busy(false);

@@ -64,13 +64,14 @@ inline QString recording_health_review(const QJsonObject &report)
 	if (d == "directory") {
 		out += "directory exists";
 		if (dest.value("reports_writable").isBool())
-			out += dest.value("reports_writable").toBool() ? " (reports writable)" : " (not reported writable)";
+			out += dest.value("reports_writable").toBool() ? " (reports writable)"
+								       : " (not reported writable)";
 		if (dest.value("read_only_volume").toBool())
 			out += " — read-only volume";
 		out += "\n";
 		if (dest.value("available_bytes").isDouble())
 			out += QString("Available storage: %1 GiB\n")
-				.arg(dest.value("available_bytes").toDouble() / 1073741824.0, 0, 'f', 2);
+				       .arg(dest.value("available_bytes").toDouble() / 1073741824.0, 0, 'f', 2);
 		else
 			out += "Available storage: unknown\n";
 	} else {
@@ -79,15 +80,18 @@ inline QString recording_health_review(const QJsonObject &report)
 	}
 	out += "Last recording reported by OBS: ";
 	if (f == "nonempty" || f == "empty") {
-		out += QString("%1 bytes (%2 extension)").arg(last.value("bytes").toInteger())
-			.arg(last.value("extension").toString());
+		out += QString("%1 bytes (%2 extension)")
+			       .arg(last.value("bytes").toInteger())
+			       .arg(last.value("extension").toString());
 		if (!last.value("reports_readable").toBool())
 			out += " — not reported readable";
 		if (f == "empty")
 			out += " — empty file";
 	} else {
 		out += f == "deferred_active" ? "check deferred while recording is active"
-			: f == "missing" ? "file missing" : f == "not_regular" ? "not a regular file" : "unknown";
+		       : f == "missing"       ? "file missing"
+		       : f == "not_regular"   ? "not a regular file"
+					      : "unknown";
 	}
 	return out + "\nFile content not verified playable; storage metadata is not a write test or guarantee.";
 }

@@ -139,33 +139,38 @@ int main(int argc, char **argv)
 			if (!fixture.server.listen(QHostAddress::LocalHost))
 				return 30;
 			auto *provider = widget.findChild<QComboBox *>("soma-instrument-provider");
-			if (!provider || provider->currentIndex()!=0)
+			if (!provider || provider->currentIndex() != 0)
 				return 31;
 			widget.setExternalTarget([&]() -> std::optional<soma::ExternalGenerationTarget> {
-				return soma::ExternalGenerationTarget{fixture.server.serverPort(), "composer-fixture", {}, fixture.revision};
+				return soma::ExternalGenerationTarget{fixture.server.serverPort(),
+								      "composer-fixture",
+								      {},
+								      fixture.revision};
 			});
 			provider->setCurrentIndex(1);
-			fixture.expectedPrompt="External instrument fixture";
-			fixture.response=R"({"mv_x":-70})";
+			fixture.expectedPrompt = "External instrument fixture";
+			fixture.response = R"({"mv_x":-70})";
 			request->setText(fixture.expectedPrompt);
 			const auto before = soma::graph_settings(f);
-			if (!waitFor([&] {return compose->isEnabled();}) || runtime->managed().running())
+			if (!waitFor([&] { return compose->isEnabled(); }) || runtime->managed().running())
 				return 32;
 			compose->click();
-			if (!waitFor([&] {return status->text().startsWith("Draft generated");}) ||
-			    fixture.requests!=1 || !fixture.wire || soma::graph_settings(f)!=before || apply->isEnabled())
+			if (!waitFor([&] { return status->text().startsWith("Draft generated"); }) ||
+			    fixture.requests != 1 || !fixture.wire || soma::graph_settings(f) != before ||
+			    apply->isEnabled())
 				return 33;
 			const auto generated = draft->toPlainText();
-			fixture.response="{}";
+			fixture.response = "{}";
 			compose->click();
 			++fixture.revision;
-			if (!waitFor([&] {return compose->isEnabled();}) || fixture.requests!=2 ||
-			    draft->toPlainText()!=generated || soma::graph_settings(f)!=before)
+			if (!waitFor([&] { return compose->isEnabled(); }) || fixture.requests != 2 ||
+			    draft->toPlainText() != generated || soma::graph_settings(f) != before)
 				return 34;
 			provider->setCurrentIndex(0);
 			widget.setExternalTarget({});
 			load->click();
-			std::printf("EXTERNAL_INSTRUMENT draft_only=1 stale_reply_rejected=1 wire=1 managed_stopped=1\n");
+			std::printf(
+				"EXTERNAL_INSTRUMENT draft_only=1 stale_reply_rejected=1 wire=1 managed_stopped=1\n");
 		}
 		QTemporaryFile weights;
 		if (!weights.open() || weights.write("GGUF", 4) != 4 || !weights.flush())

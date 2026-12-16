@@ -109,7 +109,8 @@ public:
 		anchorChoice_->setObjectName("soma-manual-workflow-anchor");
 		for (const auto &v : soma::anchor_values())
 			anchorChoice_->addItem(soma::anchor_label(v.toInt()), v.toInt());
-		anchorChoice_->setToolTip("Coordinates refer to the selected anchor; changing the anchor alone may move the visible source.");
+		anchorChoice_->setToolTip(
+			"Coordinates refer to the selected anchor; changing the anchor alone may move the visible source.");
 		form->addRow(anchor_);
 		form->addRow("Anchor", anchorChoice_);
 
@@ -280,7 +281,8 @@ private:
 		add_->setEnabled(!catalog_.collection.isEmpty() && target_->currentIndex() > 0 && recipes_.size() < 4 &&
 				 (draftCollection_.isEmpty() || draftCollection_ == catalog_.collection) &&
 				 (operation() != "set_scene_item_transform" || position_->isChecked() ||
-				  scale_->isChecked() || rotate_->isChecked() || crop_->isChecked() || anchor_->isChecked()));
+				  scale_->isChecked() || rotate_->isChecked() || crop_->isChecked() ||
+				  anchor_->isChecked()));
 		const auto i = steps_->currentRow();
 		up_->setEnabled(i > 0);
 		down_->setEnabled(i >= 0 && i + 1 < recipes_.size());
@@ -352,7 +354,8 @@ private:
 							 ? QString::fromUtf8(
 								   QJsonDocument(value.toObject().value(key).toArray())
 									   .toJson(QJsonDocument::Compact))
-							 : key == "alignment" ? soma::anchor_label(value.toObject().value(key).toInt())
+						 : key == "alignment"
+							 ? soma::anchor_label(value.toObject().value(key).toInt())
 							 : QString::number(value.toObject().value(key).toDouble())));
 			steps_->addItem((op == "set_input_volume" ? "Set volume: " : "Transform: ") +
 					soma::review_label(recipe.value("name").toString()) +

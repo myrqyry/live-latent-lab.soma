@@ -27,7 +27,7 @@ public:
 		MemoryGate best;
 		for (const auto &row : rows) {
 			auto result = calibratedMemoryGate(QJsonDocument(row.toObject()).toJson(QJsonDocument::Compact),
-				config, capacity);
+							   config, capacity);
 			if (result.matched && (!best.matched || result.denied))
 				best = std::move(result);
 		}
@@ -40,7 +40,7 @@ public:
 	// Only offer exact measured reductions for the selected weights/runtime.
 	// No quality or throughput inference from requested GPU layer counts.
 	QVector<Alternative> alternatives(const ManagedModel::Config &selected, const GpuCapacity &capacity,
-					 bool otherGpuRunning = false) const
+					  bool otherGpuRunning = false) const
 	{
 		QVector<Alternative> result;
 		QJsonArray rows;
@@ -109,6 +109,7 @@ public:
 		QLockFile lock(path_ + ".lock");
 		return lock.tryLock(0) && (!exists() || QFile::remove(path_));
 	}
+
 private:
 	static double peak(const QJsonObject &row)
 	{
@@ -120,10 +121,10 @@ private:
 		const auto n = peak(row);
 		const auto observed = row.value("gpu_compute_memory").toObject().value("observed_queries").toDouble(-1);
 		const auto total = binding.value("total_mib").toDouble(-1);
-		return binding.value("version").toInt() == 1 && std::isfinite(n) && n > 0 &&
-			n <= total && std::floor(n) == n && std::isfinite(observed) &&
-			observed >= 1 && std::floor(observed) == observed &&
-			QJsonDocument(row).toJson(QJsonDocument::Compact).size() <= 65536;
+		return binding.value("version").toInt() == 1 && std::isfinite(n) && n > 0 && n <= total &&
+		       std::floor(n) == n && std::isfinite(observed) && observed >= 1 &&
+		       std::floor(observed) == observed &&
+		       QJsonDocument(row).toJson(QJsonDocument::Compact).size() <= 65536;
 	}
 	bool load(QJsonArray &rows) const
 	{
@@ -162,10 +163,10 @@ private:
 	QString save(const QJsonArray &rows)
 	{
 		const auto bytes = QJsonDocument(QJsonObject{{"library_version", 1}, {"profiles", rows}})
-			.toJson(QJsonDocument::Compact);
+					   .toJson(QJsonDocument::Compact);
 		QSaveFile file(path_);
-		if (bytes.size() > maxBytes || !file.open(QIODevice::WriteOnly) ||
-		    file.write(bytes) != bytes.size() || !file.commit())
+		if (bytes.size() > maxBytes || !file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() ||
+		    !file.commit())
 			return "Could not save calibration library.";
 		return {};
 	}

@@ -22,17 +22,17 @@ extern "C" {
  * Return 1 only if visitor accepted the frame, 0 for unavailable/rejected.
  * Discovery on source binding; callback/context valid for source lifetime. */
 typedef struct synapse_gpu_frame_v1 {
-    uint32_t size, abi;
-    gs_texture_t *texture;
-    uint32_t width, height;
-    uint64_t sequence, published_ns;
+	uint32_t size, abi;
+	gs_texture_t *texture;
+	uint32_t width, height;
+	uint64_t sequence, published_ns;
 } synapse_gpu_frame_v1;
 typedef int (*synapse_gpu_frame_visitor_v1)(void *, const synapse_gpu_frame_v1 *);
 typedef int (*synapse_gpu_frame_visit_v1)(void *, synapse_gpu_frame_visitor_v1, void *);
 typedef struct synapse_gpu_frame_provider_v1 {
-    uint32_t size, abi;
-    void *context;
-    synapse_gpu_frame_visit_v1 visit;
+	uint32_t size, abi;
+	void *context;
+	synapse_gpu_frame_visit_v1 visit;
 } synapse_gpu_frame_provider_v1;
 #ifdef __cplusplus
 }

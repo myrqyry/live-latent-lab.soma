@@ -11,7 +11,11 @@ public:
 	static constexpr qint64 duration = 30000;
 	void completed(bool image, qint64 now) { (image ? image_ : audio_) = now; }
 	void discard(bool image) { (image ? image_ : audio_).reset(); }
-	void clear() { image_.reset(); audio_.reset(); }
+	void clear()
+	{
+		image_.reset();
+		audio_.reset();
+	}
 	qint64 remainingMs(qint64 now) const
 	{
 		if (!image_ && !audio_)
@@ -19,6 +23,7 @@ public:
 		const auto oldest = image_ && audio_ ? std::min(*image_, *audio_) : image_ ? *image_ : *audio_;
 		return qBound<qint64>(0, duration - (now - oldest), duration);
 	}
+
 private:
 	std::optional<qint64> image_, audio_;
 };

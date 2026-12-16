@@ -12,10 +12,8 @@ int main(int argc, char **argv)
 	const auto file = dir.filePath("profiles.json");
 	soma::ModelProfiles store(file);
 	const auto root = dir.filePath("models");
-	if (QFileInfo::exists(root) || store.browseDirectory() != root ||
-	    !QFileInfo(root).isDir() ||
-	    store.browseDirectory(true) != dir.filePath("runtimes") ||
-	    !QFileInfo(dir.filePath("runtimes")).isDir() ||
+	if (QFileInfo::exists(root) || store.browseDirectory() != root || !QFileInfo(root).isDir() ||
+	    store.browseDirectory(true) != dir.filePath("runtimes") || !QFileInfo(dir.filePath("runtimes")).isDir() ||
 	    !soma::ModelProfiles().browseDirectory().isEmpty())
 		return 90;
 	soma::ManagedModel::Config cfg{app.applicationFilePath(), dir.filePath("model.gguf"), 12, 2048, 4, true};

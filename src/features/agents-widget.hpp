@@ -459,7 +459,8 @@ public:
 							    : "Waiting for a fresh Timeline cue track.");
 				if (musicGate_.discontinuous())
 					retireMusicEvent();
-				if (signal && (pendingEvent_.isEmpty() || musicContext_) && (!eventBusy_ || musicContext_)) {
+				if (signal && (pendingEvent_.isEmpty() || musicContext_) &&
+				    (!eventBusy_ || musicContext_)) {
 					const auto prompt = soma::music_prompt(*signal);
 					if (!prompt.isEmpty()) {
 						musicContext_ = true;
@@ -479,8 +480,8 @@ public:
 				pendingEvent_.clear();
 			if ((event_->isChecked() || sensors_->isChecked() || audienceEnabled_->isChecked() ||
 			     musicEvents_->isChecked()) &&
-			    !provider_->external() && !pendingEvent_.isEmpty() && ready() && !busy_ && runtime_->canSuggest() &&
-			    (!eventClock_.isValid() || eventClock_.elapsed() >= 15000)) {
+			    !provider_->external() && !pendingEvent_.isEmpty() && ready() && !busy_ &&
+			    runtime_->canSuggest() && (!eventClock_.isValid() || eventClock_.elapsed() >= 15000)) {
 				const auto event = std::exchange(pendingEvent_, QString{});
 				eventClock_.start();
 				submit(event, true);
@@ -585,8 +586,8 @@ private:
 	}
 	bool ready() const
 	{
-		return runtime_->canInteract() && provider_->ready() && modelRevision_ == provider_->stamp() && runtime_->agents().available() &&
-		       runtime_->agents().find(selected()).has_value() && !dirty();
+		return runtime_->canInteract() && provider_->ready() && modelRevision_ == provider_->stamp() &&
+		       runtime_->agents().available() && runtime_->agents().find(selected()).has_value() && !dirty();
 	}
 	void refresh(const QString &id)
 	{
@@ -636,11 +637,13 @@ private:
 					     !audienceRoom_->text().trimmed().isEmpty());
 		for (auto *control : {event_, sensors_, musicEvents_, audienceEnabled_})
 			if (provider_->external())
-				control->setToolTip("Automatic suggestions require the managed runtime's resource admission.");
+				control->setToolTip(
+					"Automatic suggestions require the managed runtime's resource admission.");
 		if (!provider_->external()) {
 			event_->setToolTip("Suggest on program scene changes while visible.");
 			sensors_->setToolTip("Suggest on selected non-transcript perception changes.");
-			musicEvents_->setToolTip("Uses the optional Timeline authored cue track: chorus, breakdown, transition fill and silence tension. No audio or lyric text is sent.");
+			musicEvents_->setToolTip(
+				"Uses the optional Timeline authored cue track: chorus, breakdown, transition fill and silence tension. No audio or lyric text is sent.");
 			audienceEnabled_->setToolTip("Suggest on selected native audience events.");
 		}
 		const bool memoryReady = active && !selected().isEmpty() && !dirty() && memoryTarget_ &&
@@ -670,7 +673,7 @@ private:
 		send_->setToolTip(!active                ? "Assistant storage unavailable or Soma is shutting down."
 				  : selected().isEmpty() ? "Save or select an assistant."
 				  : dirty()              ? "Save profile edits before chatting."
-				  : !provider_->ready() ? provider_->unavailable()
+				  : !provider_->ready()  ? provider_->unavailable()
 				  : !runtime_->canInteract() || (busy_ && !eventBusy_) ? "Wait for the current request."
 				  : question_->text().trimmed().isEmpty()              ? "Enter a question."
 				  : useRecall_->isChecked() && !recallValid() ? "Prepare recall and review it first."
@@ -679,7 +682,8 @@ private:
 	}
 	bool submit(const QString &q, bool event)
 	{
-		if (!ready() || (busy_ && (event || !eventBusy_)) || (event && (provider_->external() || !runtime_->canSuggest())))
+		if (!ready() || (busy_ && (event || !eventBusy_)) ||
+		    (event && (provider_->external() || !runtime_->canSuggest())))
 			return false;
 		auto p = runtime_->agents().find(selected());
 		if (!p)
@@ -919,8 +923,7 @@ private:
 	quint16 recallPort_ = 0;
 	uint64_t recallEndpointRevision_ = 0;
 	SomaForegroundProvider::Stamp recallModelRevision_{};
-	uint64_t recallEpoch_ = 0, memoryEpoch_ = 0, sensorRevision_ = 0,
-		 recallSkillRevision_ = 0;
+	uint64_t recallEpoch_ = 0, memoryEpoch_ = 0, sensorRevision_ = 0, recallSkillRevision_ = 0;
 	QElapsedTimer recallAge_;
 	bool recallFetching_ = false;
 	soma::AgentConversation chat_;

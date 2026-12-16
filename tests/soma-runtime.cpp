@@ -52,29 +52,44 @@ int main(int argc, char **argv)
 	if (runtime.running() || !runtime.evidence().isEmpty() || runtime.contextRevision() == revision)
 		return 4;
 	{
-		const auto prior=reads;
-		const auto discover=[&]{
+		const auto prior = reads;
+		const auto discover = [&] {
 			soma::Perception inventory;
-			inventory.sound={true,{mic,{"disabled","Disabled","transcript",false,false},{"ambiguous","Ambiguous","classification",true,true}}};
-			inventory.sight={true,{{"hand","Camera","hand",true,false}}};
+			inventory.sound = {true,
+					   {mic,
+					    {"disabled", "Disabled", "transcript", false, false},
+					    {"ambiguous", "Ambiguous", "classification", true, true}}};
+			inventory.sight = {true, {{"hand", "Camera", "hand", true, false}}};
 			return inventory;
 		};
-		const auto result=runtime.readPerception("Sound",discover);
-		const auto rows=result.value("observations").toArray();
-		if(runtime.running()||reads!=prior+1||rows.size()!=1||rows.first().toObject().value("channel")!="mic"||
-		   result.value("status")!="received"||!runtime.evidence().isEmpty())return 90;
-		const auto both=runtime.readPerception("Both",discover);
-		if(both.value("observations").toArray().size()!=2||reads!=prior+3||runtime.running())return 91;
-		if(runtime.readPerception("Visual",discover).value("status")!="unavailable")return 92;
-		int visualReads=0;
-		runtime.setVisualReader([&]{++visualReads;return QJsonObject{{"family","Visual"},{"status","received"},{"rgb",QJsonArray{255,0,0}}};});
-		const auto visual=runtime.readPerception("Visual",discover);
-		if(visual.value("rgb").toArray()!=QJsonArray{255,0,0}||visualReads!=1||reads!=prior+3)return 93;
-		runtime.readPerception("Both",discover);
-		if(visualReads!=1)return 94;
-		const auto beforeVisual=runtime.contextRevision();
+		const auto result = runtime.readPerception("Sound", discover);
+		const auto rows = result.value("observations").toArray();
+		if (runtime.running() || reads != prior + 1 || rows.size() != 1 ||
+		    rows.first().toObject().value("channel") != "mic" || result.value("status") != "received" ||
+		    !runtime.evidence().isEmpty())
+			return 90;
+		const auto both = runtime.readPerception("Both", discover);
+		if (both.value("observations").toArray().size() != 2 || reads != prior + 3 || runtime.running())
+			return 91;
+		if (runtime.readPerception("Visual", discover).value("status") != "unavailable")
+			return 92;
+		int visualReads = 0;
+		runtime.setVisualReader([&] {
+			++visualReads;
+			return QJsonObject{{"family", "Visual"},
+					   {"status", "received"},
+					   {"rgb", QJsonArray{255, 0, 0}}};
+		});
+		const auto visual = runtime.readPerception("Visual", discover);
+		if (visual.value("rgb").toArray() != QJsonArray{255, 0, 0} || visualReads != 1 || reads != prior + 3)
+			return 93;
+		runtime.readPerception("Both", discover);
+		if (visualReads != 1)
+			return 94;
+		const auto beforeVisual = runtime.contextRevision();
 		runtime.visualSelectionChanged();
-		if(runtime.contextRevision()==beforeVisual)return 95;
+		if (runtime.contextRevision() == beforeVisual)
+			return 95;
 		runtime.setVisualReader({});
 	}
 	QTcpServer server;

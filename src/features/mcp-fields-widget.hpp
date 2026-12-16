@@ -22,8 +22,7 @@
 // edited here; arbitrary schemas/extra keys remain available in Advanced JSON.
 class SomaMcpFields final : public QWidget {
 public:
-	explicit SomaMcpFields(QPlainTextEdit *args, QWidget *parent)
-		: QWidget(parent), args_(args)
+	explicit SomaMcpFields(QPlainTextEdit *args, QWidget *parent) : QWidget(parent), args_(args)
 	{
 		auto *column = new QVBoxLayout(this);
 		column->setContentsMargins(0, 0, 0, 0);
@@ -81,7 +80,8 @@ public:
 			const auto choices = def.value("enum").toArray();
 			if (def.contains("enum")) {
 				if (choices.isEmpty() || choices.size() > 64 ||
-				    std::any_of(choices.begin(), choices.end(), [&](const QJsonValue &v) { return !matches(type, v); })) {
+				    std::any_of(choices.begin(), choices.end(),
+						[&](const QJsonValue &v) { return !matches(type, v); })) {
 					delete holder;
 					delete label;
 					continue;
@@ -102,7 +102,9 @@ public:
 				row.line->setObjectName("soma-mcp-field-" + key);
 				row.line->setAccessibleName(key);
 				row.line->setToolTip(description);
-				row.line->setPlaceholderText(type == "string" ? "Text" : type == "integer" ? "Integer" : "Number");
+				row.line->setPlaceholderText(type == "string"    ? "Text"
+							     : type == "integer" ? "Integer"
+										 : "Number");
 				h->addWidget(row.line, 1);
 				connect(row.line, &QLineEdit::textChanged, this, [this, key] { edited(key); });
 			}
@@ -112,6 +114,7 @@ public:
 		}
 		sync();
 	}
+
 private:
 	struct Row {
 		QString type;
@@ -177,7 +180,8 @@ private:
 				pending_ = key;
 				if (row.line)
 					row.line->setEnabled(true);
-				hint_->setText("Finish the " + key + " " + row.type + " value, or clear Set. Nothing sent.");
+				hint_->setText("Finish the " + key + " " + row.type +
+					       " value, or clear Set. Nothing sent.");
 				if (onChanged)
 					onChanged();
 				return;
@@ -218,7 +222,9 @@ private:
 				r.combo->setEnabled(present && supported);
 			} else {
 				const QSignalBlocker b(r.line);
-				r.line->setText(present && supported ? (r.type == "string" ? v.toString() : scalarText(v)) : QString{});
+				r.line->setText(present && supported
+							? (r.type == "string" ? v.toString() : scalarText(v))
+							: QString{});
 				r.line->setEnabled(present && supported);
 			}
 		}
@@ -240,8 +246,11 @@ private:
 			if (v.isString() && !draft->contains(v.toString()))
 				missing << v.toString().left(128);
 		const auto props = schema_.value("properties").toObject();
-		hint_->setText((schema_.isEmpty() ? QString("Select a tool.")
-			: QString("%1 native scalar fields. Other values and constraints use Advanced JSON; server validates schema.").arg(rows_.size())) +
+		hint_->setText(
+			(schema_.isEmpty()
+				 ? QString("Select a tool.")
+				 : QString("%1 native scalar fields. Other values and constraints use Advanced JSON; server validates schema.")
+					   .arg(rows_.size())) +
 			(missing.isEmpty() ? QString{} : "\nRequired keys not set: " + missing.join(", ")) +
 			(props.size() > rows_.size() ? "\nSome properties require Advanced JSON." : ""));
 	}

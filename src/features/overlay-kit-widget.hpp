@@ -384,8 +384,8 @@ private:
 			for (const auto &s : now.scenes)
 				scenes_->addItem(soma::review_label(s.name), QVariantList{s.uuid, s.name});
 		}
-		const int restore = previousCollection == sceneCollection_ && previous.isValid()
-					    ? scenes_->findData(previous) : -1;
+		const int restore =
+			previousCollection == sceneCollection_ && previous.isValid() ? scenes_->findData(previous) : -1;
 		scenes_->setCurrentIndex(restore);
 		if (previous != scenes_->currentData() || previousCollection != sceneCollection_)
 			++epoch_;
@@ -415,22 +415,22 @@ private:
 			draft && runtime_->active() &&
 			(editing ? !editStale_ && !soma::overlay_edit_studio_url(editing_->url, *draft).isEmpty()
 				 : !draft->settings.isEmpty()));
-		compose_->setEnabled((!editing || !editStale_) && draft && runtime_->active() &&
-				     provider_->ready() && runtime_->canInteract() &&
-				     !question_->text().trimmed().isEmpty());
+		compose_->setEnabled((!editing || !editStale_) && draft && runtime_->active() && provider_->ready() &&
+				     runtime_->canInteract() && !question_->text().trimmed().isEmpty());
 		install_->setEnabled(!editing && draft && !u.isEmpty() && runtime_->active() && snapshot_ &&
 				     !sceneCollection_.isEmpty() && scenes_->currentIndex() >= 0 &&
 				     soma::overlay_browser_available());
 		const auto next = editing && draft ? soma::patch_overlay_url(editing_->url, *draft) : QString{};
 		update_->setEnabled(editing && !editStale_ && runtime_->active() && snapshot_ &&
 				    !editCollection_.isEmpty() && !next.isEmpty() && next != editing_->url);
-		compose_->setToolTip(!draft ? "Correct invalid overlay settings JSON first."
-				     : editing && editStale_ ? "Reload the changed source first."
-				     : !runtime_->active() ? "Soma is shutting down."
-				     : !provider_->ready() ? provider_->unavailable()
+		compose_->setToolTip(!draft                     ? "Correct invalid overlay settings JSON first."
+				     : editing && editStale_    ? "Reload the changed source first."
+				     : !runtime_->active()      ? "Soma is shutting down."
+				     : !provider_->ready()      ? provider_->unavailable()
 				     : !runtime_->canInteract() ? "Wait for the current request."
-				     : question_->text().trimmed().isEmpty() ? "Describe an appearance change."
-				     : "Draft appearance changes (Enter); no OBS source is changed.");
+				     : question_->text().trimmed().isEmpty()
+					     ? "Describe an appearance change."
+					     : "Draft appearance changes (Enter); no OBS source is changed.");
 		update_->setVisible(editing);
 		install_->setVisible(!editing);
 	}
@@ -448,8 +448,7 @@ private:
 		bool ok = provider_->submit(
 			prompt,
 			[guard, request, revision, prior](QString answer, QString error) {
-				if (!guard || guard->epoch_ != request ||
-				    guard->provider_->stamp() != revision)
+				if (!guard || guard->epoch_ != request || guard->provider_->stamp() != revision)
 					return;
 				auto patch = soma::overlay_draft(prior->view, answer);
 				if (!error.isEmpty() || !patch) {

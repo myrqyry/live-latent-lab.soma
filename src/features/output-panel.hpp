@@ -29,9 +29,8 @@ inline QWidget *soma_output_panel(QPlainTextEdit *editor, const QString &title, 
 	layout->addLayout(row);
 	layout->addWidget(editor, 1);
 	copy->setEnabled(!editor->toPlainText().isEmpty());
-	QObject::connect(editor, &QPlainTextEdit::textChanged, copy, [copy, editor] {
-		copy->setEnabled(!editor->toPlainText().isEmpty());
-	});
+	QObject::connect(editor, &QPlainTextEdit::textChanged, copy,
+			 [copy, editor] { copy->setEnabled(!editor->toPlainText().isEmpty()); });
 	QObject::connect(copy, &QPushButton::clicked, editor, [editor] {
 		if (!editor->toPlainText().isEmpty())
 			QApplication::clipboard()->setText(editor->toPlainText());

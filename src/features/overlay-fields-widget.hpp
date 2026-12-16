@@ -16,12 +16,13 @@
 // Unspecified fields are omitted; editing an existing URL leaves those keys alone.
 class SomaOverlayFields final : public QWidget {
 public:
-	SomaOverlayFields(QPlainTextEdit *editor, QWidget *parent)
-		: QWidget(parent), editor_(editor)
+	SomaOverlayFields(QPlainTextEdit *editor, QWidget *parent) : QWidget(parent), editor_(editor)
 	{
 		auto *layout = new QVBoxLayout(this);
 		layout->setContentsMargins(0, 0, 0, 0);
-		note_ = new QLabel("Set only the appearance options you want to override. Unspecified options use Overlay Kit defaults or retain existing values.", this);
+		note_ = new QLabel(
+			"Set only the appearance options you want to override. Unspecified options use Overlay Kit defaults or retain existing values.",
+			this);
 		note_->setWordWrap(true);
 		layout->addWidget(note_);
 		validation_ = new QLabel(this);
@@ -46,7 +47,8 @@ public:
 		groupButtons_.clear();
 		auto *column = new QVBoxLayout(fields_);
 		column->setContentsMargins(0, 0, 0, 0);
-		const QStringList order{"Appearance", "Typography", "Layout & limits", "Motion & transitions", "Safe areas"};
+		const QStringList order{"Appearance", "Typography", "Layout & limits", "Motion & transitions",
+					"Safe areas"};
 		QMap<QString, QFormLayout *> groups;
 		for (const auto &group : order) {
 			auto *toggle = new QToolButton(fields_);
@@ -98,14 +100,18 @@ public:
 				row.spin->setDecimals(step < 0.1 ? 2 : step < 1 ? 1 : 0);
 				row.spin->setRange(def.value("min").toDouble(), def.value("max").toDouble());
 				row.spin->setSingleStep(step);
-				row.spin->setToolTip(QString("Allowed range %1–%2; step %3.").arg(row.spin->minimum()).arg(row.spin->maximum()).arg(step));
+				row.spin->setToolTip(QString("Allowed range %1–%2; step %3.")
+							     .arg(row.spin->minimum())
+							     .arg(row.spin->maximum())
+							     .arg(step));
 				row.spin->setKeyboardTracking(false);
 				h->addWidget(row.spin, 1);
 				form->addRow(label, holder);
 				connect(row.include, &QCheckBox::toggled, this, [this, key](bool on) {
 					auto &r = rows_[key];
 					r.spin->setEnabled(on);
-					change(key, on ? QJsonValue(r.spin->value()) : QJsonValue(QJsonValue::Undefined));
+					change(key,
+					       on ? QJsonValue(r.spin->value()) : QJsonValue(QJsonValue::Undefined));
 				});
 				connect(row.spin, &QDoubleSpinBox::valueChanged, this, [this, key, step](double value) {
 					auto &r = rows_[key];
@@ -149,6 +155,7 @@ public:
 		fields_->show();
 		sync();
 	}
+
 private:
 	struct Row {
 		QJsonObject def;
@@ -163,27 +170,36 @@ private:
 		if (key.contains("Enter", Qt::CaseInsensitive) || key.contains("Exit", Qt::CaseInsensitive) ||
 		    key == "motion" || key == "wallSpeed" || key == "wallDistance" || key == "smoothReflow")
 			return "Motion & transitions";
-		if (key.startsWith("font") || key == "usernameSize" || key == "letterSpacing" ||
-		    key == "lineHeight" || key == "stroke" || key == "shadow")
+		if (key.startsWith("font") || key == "usernameSize" || key == "letterSpacing" || key == "lineHeight" ||
+		    key == "stroke" || key == "shadow")
 			return "Typography";
 		if (key.contains("Layout") || key.contains("Width") || key.contains("Align", Qt::CaseInsensitive) ||
-		    key == "vertical" || key == "spacing" || key == "padding" || key == "spawn" ||
-		    key == "max" || key == "ttl" || key == "wallMax" || key == "wallTtl" ||
-		    key == "size" || key == "wallSize")
+		    key == "vertical" || key == "spacing" || key == "padding" || key == "spawn" || key == "max" ||
+		    key == "ttl" || key == "wallMax" || key == "wallTtl" || key == "size" || key == "wallSize")
 			return "Layout & limits";
 		return "Appearance";
 	}
 	static QString labelFor(QString key)
 	{
-		const QMap<QString, QString> names{
-			{"max", "Maximum messages"}, {"ttl", "Message lifetime (s)"}, {"size", "Emote size"},
-			{"wallMax", "Maximum emotes"}, {"wallTtl", "Emote lifetime (s)"}, {"wallSize", "Emote size"},
-			{"wallStyle", "Material"}, {"wallColor", "Color palette"}, {"wallFinish", "Finish"},
-			{"wallSpeed", "Motion speed"}, {"wallDistance", "Motion distance"},
-			{"enterMs", "Entrance duration (ms)"}, {"exitMs", "Exit duration (ms)"},
-			{"wallEnterMs", "Entrance duration (ms)"}, {"wallExitMs", "Exit duration (ms)"},
-			{"wallField", "Field effect"}, {"chatCrispKey", "Crisp key"},
-			{"font", "Font size"}, {"chatLayout", "Message layout"}};
+		const QMap<QString, QString> names{{"max", "Maximum messages"},
+						   {"ttl", "Message lifetime (s)"},
+						   {"size", "Emote size"},
+						   {"wallMax", "Maximum emotes"},
+						   {"wallTtl", "Emote lifetime (s)"},
+						   {"wallSize", "Emote size"},
+						   {"wallStyle", "Material"},
+						   {"wallColor", "Color palette"},
+						   {"wallFinish", "Finish"},
+						   {"wallSpeed", "Motion speed"},
+						   {"wallDistance", "Motion distance"},
+						   {"enterMs", "Entrance duration (ms)"},
+						   {"exitMs", "Exit duration (ms)"},
+						   {"wallEnterMs", "Entrance duration (ms)"},
+						   {"wallExitMs", "Exit duration (ms)"},
+						   {"wallField", "Field effect"},
+						   {"chatCrispKey", "Crisp key"},
+						   {"font", "Font size"},
+						   {"chatLayout", "Message layout"}};
 		if (names.contains(key))
 			return names.value(key);
 		if (key.startsWith("wall") && key.size() > 4 && key[4].isUpper())

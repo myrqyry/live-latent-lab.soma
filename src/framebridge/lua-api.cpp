@@ -31,17 +31,17 @@
 
 // Pointers set during registration, used by all callbacks
 static std::mutex api_mutex;
-static FrameCapture  *g_fc = nullptr;
+static FrameCapture *g_fc = nullptr;
 static ReferenceStore *g_rs = nullptr;
 
 static bool capture_available()
 {
-    return g_fc != nullptr;
+	return g_fc != nullptr;
 }
 
 static bool refs_available()
 {
-    return g_rs != nullptr;
+	return g_rs != nullptr;
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -52,67 +52,67 @@ static bool refs_available()
 //   → out int r, g, b, a   (-1 on error)
 static void proc_get_pixel(void * /*data*/, calldata_t *cd)
 {
-    std::lock_guard<std::mutex> lock(api_mutex);
-    if (!capture_available()) {
-        calldata_set_int(cd, "r", -1LL);
-        calldata_set_int(cd, "g", -1LL);
-        calldata_set_int(cd, "b", -1LL);
-        calldata_set_int(cd, "a", -1LL);
-        return;
-    }
+	std::lock_guard<std::mutex> lock(api_mutex);
+	if (!capture_available()) {
+		calldata_set_int(cd, "r", -1LL);
+		calldata_set_int(cd, "g", -1LL);
+		calldata_set_int(cd, "b", -1LL);
+		calldata_set_int(cd, "a", -1LL);
+		return;
+	}
 
-    int x = (int)calldata_int(cd, "x");
-    int y = (int)calldata_int(cd, "y");
+	int x = (int)calldata_int(cd, "x");
+	int y = (int)calldata_int(cd, "y");
 
-    uint8_t r = 0, g = 0, b = 0, a = 0;
-    bool ok = g_fc->get_pixel(x, y, r, g, b, a);
+	uint8_t r = 0, g = 0, b = 0, a = 0;
+	bool ok = g_fc->get_pixel(x, y, r, g, b, a);
 
-    calldata_set_int(cd, "r", ok ? (long long)r : -1LL);
-    calldata_set_int(cd, "g", ok ? (long long)g : -1LL);
-    calldata_set_int(cd, "b", ok ? (long long)b : -1LL);
-    calldata_set_int(cd, "a", ok ? (long long)a : -1LL);
+	calldata_set_int(cd, "r", ok ? (long long)r : -1LL);
+	calldata_set_int(cd, "g", ok ? (long long)g : -1LL);
+	calldata_set_int(cd, "b", ok ? (long long)b : -1LL);
+	calldata_set_int(cd, "a", ok ? (long long)a : -1LL);
 }
 
 // framebuffer_get_size()
 //   → out int width, height
 static void proc_get_size(void * /*data*/, calldata_t *cd)
 {
-    std::lock_guard<std::mutex> lock(api_mutex);
-    if (!capture_available()) {
-        calldata_set_int(cd, "width", 0LL);
-        calldata_set_int(cd, "height", 0LL);
-        return;
-    }
+	std::lock_guard<std::mutex> lock(api_mutex);
+	if (!capture_available()) {
+		calldata_set_int(cd, "width", 0LL);
+		calldata_set_int(cd, "height", 0LL);
+		return;
+	}
 
-    uint32_t w = 0, h = 0;
-    g_fc->get_size(w, h);
-    calldata_set_int(cd, "width",  (long long)w);
-    calldata_set_int(cd, "height", (long long)h);
+	uint32_t w = 0, h = 0;
+	g_fc->get_size(w, h);
+	calldata_set_int(cd, "width", (long long)w);
+	calldata_set_int(cd, "height", (long long)h);
 }
 
 // framebuffer_avg_color(in int x, in int y, in int w, in int h)
 //   → out int r, g, b    (-1 on error)
 static void proc_avg_color(void * /*data*/, calldata_t *cd)
 {
-    std::lock_guard<std::mutex> lock(api_mutex);
-    if (!capture_available()) {
-        calldata_set_int(cd, "r", -1LL);
-        calldata_set_int(cd, "g", -1LL);
-        calldata_set_int(cd, "b", -1LL);
-        return;
-    }
+	std::lock_guard<std::mutex> lock(api_mutex);
+	if (!capture_available()) {
+		calldata_set_int(cd, "r", -1LL);
+		calldata_set_int(cd, "g", -1LL);
+		calldata_set_int(cd, "b", -1LL);
+		return;
+	}
 
-    int x = (int)calldata_int(cd, "x");
-    int y = (int)calldata_int(cd, "y");
-    int w = (int)calldata_int(cd, "w");
-    int h = (int)calldata_int(cd, "h");
+	int x = (int)calldata_int(cd, "x");
+	int y = (int)calldata_int(cd, "y");
+	int w = (int)calldata_int(cd, "w");
+	int h = (int)calldata_int(cd, "h");
 
-    uint8_t r = 0, g = 0, b = 0;
-    bool ok = g_fc->avg_color(x, y, w, h, r, g, b);
+	uint8_t r = 0, g = 0, b = 0;
+	bool ok = g_fc->avg_color(x, y, w, h, r, g, b);
 
-    calldata_set_int(cd, "r", ok ? (long long)r : -1LL);
-    calldata_set_int(cd, "g", ok ? (long long)g : -1LL);
-    calldata_set_int(cd, "b", ok ? (long long)b : -1LL);
+	calldata_set_int(cd, "r", ok ? (long long)r : -1LL);
+	calldata_set_int(cd, "g", ok ? (long long)g : -1LL);
+	calldata_set_int(cd, "b", ok ? (long long)b : -1LL);
 }
 
 // framebuffer_region_matches_color(in int x, in int y, in int w, in int h,
@@ -121,145 +121,151 @@ static void proc_avg_color(void * /*data*/, calldata_t *cd)
 //   → out int matches   (1=yes, 0=no)
 static void proc_region_matches_color(void * /*data*/, calldata_t *cd)
 {
-    std::lock_guard<std::mutex> lock(api_mutex);
-    if (!capture_available()) {
-        calldata_set_int(cd, "matches", 0LL);
-        return;
-    }
+	std::lock_guard<std::mutex> lock(api_mutex);
+	if (!capture_available()) {
+		calldata_set_int(cd, "matches", 0LL);
+		return;
+	}
 
-    int x   = (int)calldata_int(cd, "x");
-    int y   = (int)calldata_int(cd, "y");
-    int w   = (int)calldata_int(cd, "w");
-    int h   = (int)calldata_int(cd, "h");
-    int tr  = (int)calldata_int(cd, "tr");
-    int tg  = (int)calldata_int(cd, "tg");
-    int tb  = (int)calldata_int(cd, "tb");
-    int tol = (int)calldata_int(cd, "tolerance");
+	int x = (int)calldata_int(cd, "x");
+	int y = (int)calldata_int(cd, "y");
+	int w = (int)calldata_int(cd, "w");
+	int h = (int)calldata_int(cd, "h");
+	int tr = (int)calldata_int(cd, "tr");
+	int tg = (int)calldata_int(cd, "tg");
+	int tb = (int)calldata_int(cd, "tb");
+	int tol = (int)calldata_int(cd, "tolerance");
 
-    bool ok = g_fc->region_matches_color(
-        x, y, w, h,
-        (uint8_t)std::min(255, std::max(0, tr)),
-        (uint8_t)std::min(255, std::max(0, tg)),
-        (uint8_t)std::min(255, std::max(0, tb)),
-        tol);
+	bool ok = g_fc->region_matches_color(x, y, w, h, (uint8_t)std::min(255, std::max(0, tr)),
+					     (uint8_t)std::min(255, std::max(0, tg)),
+					     (uint8_t)std::min(255, std::max(0, tb)), tol);
 
-    calldata_set_int(cd, "matches", ok ? 1LL : 0LL);
+	calldata_set_int(cd, "matches", ok ? 1LL : 0LL);
 }
 
 // framebuffer_compare_region(in int x, in int y, in int w, in int h,
 //                             in string ref_id)
 //   → out float similarity   (0.0 … 1.0;  -1.0 on error)
-static void compare_region(calldata_t *cd,bool masked)
+static void compare_region(calldata_t *cd, bool masked)
 {
-    if (!capture_available() || !refs_available()) {
-        calldata_set_float(cd, "similarity", -1.0);
-        return;
-    }
+	if (!capture_available() || !refs_available()) {
+		calldata_set_float(cd, "similarity", -1.0);
+		return;
+	}
 
-    int x = (int)calldata_int(cd, "x");
-    int y = (int)calldata_int(cd, "y");
-    int w = (int)calldata_int(cd, "w");
-    int h = (int)calldata_int(cd, "h");
+	int x = (int)calldata_int(cd, "x");
+	int y = (int)calldata_int(cd, "y");
+	int w = (int)calldata_int(cd, "w");
+	int h = (int)calldata_int(cd, "h");
 
-    const char *ref_id = calldata_string(cd, "ref_id");
-    if (!ref_id || w <= 0 || h <= 0) {
-        calldata_set_float(cd, "similarity", -1.0);
-        return;
-    }
+	const char *ref_id = calldata_string(cd, "ref_id");
+	if (!ref_id || w <= 0 || h <= 0) {
+		calldata_set_float(cd, "similarity", -1.0);
+		return;
+	}
 
-    const auto ref = g_rs->get_scaled(ref_id,w,h);
-    if (!ref || !ref->valid()) {
-        calldata_set_float(cd, "similarity", -1.0);
-        return;
-    }
-    float sim = masked?g_fc->compare_region_masked_mae(x,y,w,h,ref->rgba.data(),w,h):
-        g_fc->compare_region_mae(x,y,w,h,ref->rgba.data(),w,h);
-    calldata_set_float(cd, "similarity", (double)sim);
+	const auto ref = g_rs->get_scaled(ref_id, w, h);
+	if (!ref || !ref->valid()) {
+		calldata_set_float(cd, "similarity", -1.0);
+		return;
+	}
+	float sim = masked ? g_fc->compare_region_masked_mae(x, y, w, h, ref->rgba.data(), w, h)
+			   : g_fc->compare_region_mae(x, y, w, h, ref->rgba.data(), w, h);
+	calldata_set_float(cd, "similarity", (double)sim);
 }
 
-static void proc_compare_region(void *,calldata_t *cd){
-    std::lock_guard<std::mutex> lock(api_mutex);compare_region(cd,false);}
-static void proc_compare_region_masked(void *,calldata_t *cd){
-    std::lock_guard<std::mutex> lock(api_mutex);compare_region(cd,true);}
+static void proc_compare_region(void *, calldata_t *cd)
+{
+	std::lock_guard<std::mutex> lock(api_mutex);
+	compare_region(cd, false);
+}
+static void proc_compare_region_masked(void *, calldata_t *cd)
+{
+	std::lock_guard<std::mutex> lock(api_mutex);
+	compare_region(cd, true);
+}
 
 // framebuffer_load_reference(in string id, in string path)
 //   → out int success   (1=ok, 0=fail)
 static void proc_load_reference(void * /*data*/, calldata_t *cd)
 {
-    std::lock_guard<std::mutex> lock(api_mutex);
-    if (!refs_available()) {
-        calldata_set_int(cd, "success", 0LL);
-        return;
-    }
+	std::lock_guard<std::mutex> lock(api_mutex);
+	if (!refs_available()) {
+		calldata_set_int(cd, "success", 0LL);
+		return;
+	}
 
-    const char *id   = calldata_string(cd, "id");
-    const char *path = calldata_string(cd, "path");
+	const char *id = calldata_string(cd, "id");
+	const char *path = calldata_string(cd, "path");
 
-    bool ok = (id && path) && g_rs->load(id, path);
-    calldata_set_int(cd, "success", ok ? 1LL : 0LL);
+	bool ok = (id && path) && g_rs->load(id, path);
+	calldata_set_int(cd, "success", ok ? 1LL : 0LL);
 }
 
 // framebuffer_unload_reference(in string id)
 static void proc_unload_reference(void * /*data*/, calldata_t *cd)
 {
-    std::lock_guard<std::mutex> lock(api_mutex);
-    if (!refs_available()) return;
+	std::lock_guard<std::mutex> lock(api_mutex);
+	if (!refs_available())
+		return;
 
-    const char *id = calldata_string(cd, "id");
-    if (id) g_rs->unload(id);
+	const char *id = calldata_string(cd, "id");
+	if (id)
+		g_rs->unload(id);
 }
 
 // framebuffer_set_source(in string source_name)
 static void proc_set_source(void * /*data*/, calldata_t *cd)
 {
-    std::lock_guard<std::mutex> lock(api_mutex);
-    if (!capture_available()) return;
+	std::lock_guard<std::mutex> lock(api_mutex);
+	if (!capture_available())
+		return;
 
-    const char *name = calldata_string(cd, "source_name");
-    g_fc->set_source_name(name ? name : "");
-    blog(LOG_INFO, "[obs-framebridge] Capture source set to: '%s'",
-         name ? name : "(none)");
+	const char *name = calldata_string(cd, "source_name");
+	g_fc->set_source_name(name ? name : "");
+	blog(LOG_INFO, "[obs-framebridge] Capture source set to: '%s'", name ? name : "(none)");
 }
 
 // framebuffer_set_size(in int width, in int height)
 static void proc_set_size(void * /*data*/, calldata_t *cd)
 {
-    std::lock_guard<std::mutex> lock(api_mutex);
-    if (!capture_available()) return;
+	std::lock_guard<std::mutex> lock(api_mutex);
+	if (!capture_available())
+		return;
 
-    int w = (int)calldata_int(cd, "width");
-    int h = (int)calldata_int(cd, "height");
-    if (w > 0 && h > 0) {
-        g_fc->set_capture_size((uint32_t)w, (uint32_t)h);
-        blog(LOG_INFO, "[obs-framebridge] Capture size set to %d×%d", w, h);
-    }
+	int w = (int)calldata_int(cd, "width");
+	int h = (int)calldata_int(cd, "height");
+	if (w > 0 && h > 0) {
+		g_fc->set_capture_size((uint32_t)w, (uint32_t)h);
+		blog(LOG_INFO, "[obs-framebridge] Capture size set to %d×%d", w, h);
+	}
 }
 
 // framebuffer_set_enabled(in int enabled)   (1=on, 0=off)
 static void proc_set_enabled(void * /*data*/, calldata_t *cd)
 {
-    std::lock_guard<std::mutex> lock(api_mutex);
-    if (!capture_available()) return;
+	std::lock_guard<std::mutex> lock(api_mutex);
+	if (!capture_available())
+		return;
 
-    bool en = calldata_int(cd, "enabled") != 0;
-    g_fc->set_enabled(en);
-    blog(LOG_INFO, "[obs-framebridge] Capture %s",
-         en ? "enabled" : "disabled");
+	bool en = calldata_int(cd, "enabled") != 0;
+	g_fc->set_enabled(en);
+	blog(LOG_INFO, "[obs-framebridge] Capture %s", en ? "enabled" : "disabled");
 }
 
 // framebuffer_is_ready()
 //   → out int ready   (1=yes, 0=no)
 static void proc_is_ready(void * /*data*/, calldata_t *cd)
 {
-    std::lock_guard<std::mutex> lock(api_mutex);
-    if (!capture_available()) {
-        calldata_set_int(cd, "ready", 0LL);
-        return;
-    }
+	std::lock_guard<std::mutex> lock(api_mutex);
+	if (!capture_available()) {
+		calldata_set_int(cd, "ready", 0LL);
+		return;
+	}
 
-    uint32_t w = 0, h = 0;
-    bool rdy = g_fc->get_size(w, h);
-    calldata_set_int(cd, "ready", rdy ? 1LL : 0LL);
+	uint32_t w = 0, h = 0;
+	bool rdy = g_fc->get_size(w, h);
+	calldata_set_int(cd, "ready", rdy ? 1LL : 0LL);
 }
 
 // framebuffer_render_scene(in string scene_name, in string path,
@@ -271,29 +277,26 @@ static void proc_is_ready(void * /*data*/, calldata_t *cd)
 // the scene's own dimensions.
 static void proc_render_scene(void * /*data*/, calldata_t *cd)
 {
-    std::lock_guard<std::mutex> lock(api_mutex);
-    if (!capture_available()) {
-        calldata_set_int(cd, "success", 0LL);
-        return;
-    }
+	std::lock_guard<std::mutex> lock(api_mutex);
+	if (!capture_available()) {
+		calldata_set_int(cd, "success", 0LL);
+		return;
+	}
 
-    const char *scene_name = calldata_string(cd, "scene_name");
-    const char *path       = calldata_string(cd, "path");
-    int w = (int)calldata_int(cd, "width");
-    int h = (int)calldata_int(cd, "height");
+	const char *scene_name = calldata_string(cd, "scene_name");
+	const char *path = calldata_string(cd, "path");
+	int w = (int)calldata_int(cd, "width");
+	int h = (int)calldata_int(cd, "height");
 
-    if (!scene_name || !path || scene_name[0] == '\0' || path[0] == '\0') {
-        calldata_set_int(cd, "success", 0LL);
-        return;
-    }
+	if (!scene_name || !path || scene_name[0] == '\0' || path[0] == '\0') {
+		calldata_set_int(cd, "success", 0LL);
+		return;
+	}
 
-    bool ok = fc_render_scene_png(
-        std::string(scene_name),
-        std::string(path),
-        (uint32_t)std::max(0, w),
-        (uint32_t)std::max(0, h));
+	bool ok = fc_render_scene_png(std::string(scene_name), std::string(path), (uint32_t)std::max(0, w),
+				      (uint32_t)std::max(0, h));
 
-    calldata_set_int(cd, "success", ok ? 1LL : 0LL);
+	calldata_set_int(cd, "success", ok ? 1LL : 0LL);
 }
 
 // framebuffer_screenshot(in string path)
@@ -303,29 +306,28 @@ static void proc_render_scene(void * /*data*/, calldata_t *cd)
 // The caller is responsible for ensuring the directory exists.
 static void proc_screenshot(void * /*data*/, calldata_t *cd)
 {
-    std::lock_guard<std::mutex> lock(api_mutex);
-    if (!capture_available()) {
-        calldata_set_int(cd, "success", 0LL);
-        return;
-    }
+	std::lock_guard<std::mutex> lock(api_mutex);
+	if (!capture_available()) {
+		calldata_set_int(cd, "success", 0LL);
+		return;
+	}
 
-    const char *path = calldata_string(cd, "path");
-    if (!path || path[0] == '\0') {
-        calldata_set_int(cd, "success", 0LL);
-        return;
-    }
+	const char *path = calldata_string(cd, "path");
+	if (!path || path[0] == '\0') {
+		calldata_set_int(cd, "success", 0LL);
+		return;
+	}
 
-    std::vector<uint8_t> rgba;
-    uint32_t w = 0, h = 0;
-    bool ok = g_fc->get_buffer(rgba, w, h);
-    if (ok) {
-        ok = fc_write_png(std::string(path), rgba, w, h);
-    } else {
-        blog(LOG_WARNING,
-             "[obs-framebridge] screenshot: no frame captured yet");
-    }
+	std::vector<uint8_t> rgba;
+	uint32_t w = 0, h = 0;
+	bool ok = g_fc->get_buffer(rgba, w, h);
+	if (ok) {
+		ok = fc_write_png(std::string(path), rgba, w, h);
+	} else {
+		blog(LOG_WARNING, "[obs-framebridge] screenshot: no frame captured yet");
+	}
 
-    calldata_set_int(cd, "success", ok ? 1LL : 0LL);
+	calldata_set_int(cd, "success", ok ? 1LL : 0LL);
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -334,85 +336,63 @@ static void proc_screenshot(void * /*data*/, calldata_t *cd)
 
 void lua_api_register(FrameCapture *fc, ReferenceStore *rs, bool legacy)
 {
-    std::lock_guard<std::mutex> lock(api_mutex);
-    g_fc = fc;
-    g_rs = rs;
+	std::lock_guard<std::mutex> lock(api_mutex);
+	g_fc = fc;
+	g_rs = rs;
 
-    proc_handler_t *ph = obs_get_proc_handler();
-    auto add=[&](const char *decl,auto cb,void *ctx){
-        std::string prefixed=decl;
-        prefixed.insert(prefixed.find("framebuffer_"),"soma_");
-        proc_handler_add(ph,prefixed.c_str(),cb,ctx);
-        if(legacy)proc_handler_add(ph,decl,cb,ctx);
-    };
+	proc_handler_t *ph = obs_get_proc_handler();
+	auto add = [&](const char *decl, auto cb, void *ctx) {
+		std::string prefixed = decl;
+		prefixed.insert(prefixed.find("framebuffer_"), "soma_");
+		proc_handler_add(ph, prefixed.c_str(), cb, ctx);
+		if (legacy)
+			proc_handler_add(ph, decl, cb, ctx);
+	};
 
-    add(
-        "void framebuffer_get_pixel(int x; int y; out int r; out int g; out int b; out int a)",
-        proc_get_pixel, nullptr);
+	add("void framebuffer_get_pixel(int x; int y; out int r; out int g; out int b; out int a)", proc_get_pixel,
+	    nullptr);
 
-    add(
-        "void framebuffer_get_size(out int width; out int height)",
-        proc_get_size, nullptr);
+	add("void framebuffer_get_size(out int width; out int height)", proc_get_size, nullptr);
 
-    add(
-        "void framebuffer_avg_color(int x; int y; int w; int h; out int r; out int g; out int b)",
-        proc_avg_color, nullptr);
+	add("void framebuffer_avg_color(int x; int y; int w; int h; out int r; out int g; out int b)", proc_avg_color,
+	    nullptr);
 
-    add(
-        "void framebuffer_region_matches_color(int x; int y; int w; int h; int tr; int tg; int tb; int tolerance; out int matches)",
-        proc_region_matches_color, nullptr);
+	add("void framebuffer_region_matches_color(int x; int y; int w; int h; int tr; int tg; int tb; int tolerance; out int matches)",
+	    proc_region_matches_color, nullptr);
 
-    add(
-        "void framebuffer_compare_region(int x; int y; int w; int h; string ref_id; out float similarity)",
-        proc_compare_region, nullptr);
+	add("void framebuffer_compare_region(int x; int y; int w; int h; string ref_id; out float similarity)",
+	    proc_compare_region, nullptr);
 
-    add(
-        "void framebuffer_compare_region_masked(int x; int y; int w; int h; string ref_id; out float similarity)",
-        proc_compare_region_masked, nullptr);
+	add("void framebuffer_compare_region_masked(int x; int y; int w; int h; string ref_id; out float similarity)",
+	    proc_compare_region_masked, nullptr);
 
-    add(
-        "void framebuffer_load_reference(string id; string path; out int success)",
-        proc_load_reference, nullptr);
+	add("void framebuffer_load_reference(string id; string path; out int success)", proc_load_reference, nullptr);
 
-    add(
-        "void framebuffer_unload_reference(string id)",
-        proc_unload_reference, nullptr);
+	add("void framebuffer_unload_reference(string id)", proc_unload_reference, nullptr);
 
-    add(
-        "void framebuffer_set_source(string source_name)",
-        proc_set_source, nullptr);
+	add("void framebuffer_set_source(string source_name)", proc_set_source, nullptr);
 
-    add(
-        "void framebuffer_set_size(int width; int height)",
-        proc_set_size, nullptr);
+	add("void framebuffer_set_size(int width; int height)", proc_set_size, nullptr);
 
-    add(
-        "void framebuffer_set_enabled(int enabled)",
-        proc_set_enabled, nullptr);
+	add("void framebuffer_set_enabled(int enabled)", proc_set_enabled, nullptr);
 
-    add(
-        "void framebuffer_is_ready(out int ready)",
-        proc_is_ready, nullptr);
+	add("void framebuffer_is_ready(out int ready)", proc_is_ready, nullptr);
 
-    add(
-        "void framebuffer_screenshot(string path; out int success)",
-        proc_screenshot, nullptr);
+	add("void framebuffer_screenshot(string path; out int success)", proc_screenshot, nullptr);
 
-    add(
-        "void framebuffer_render_scene(string scene_name; string path; int width; int height; out int success)",
-        proc_render_scene, nullptr);
+	add("void framebuffer_render_scene(string scene_name; string path; int width; int height; out int success)",
+	    proc_render_scene, nullptr);
 
-    blog(LOG_INFO,
-         "[soma] Visual procedures registered (legacy aliases: %s)",legacy?"yes":"no");
+	blog(LOG_INFO, "[soma] Visual procedures registered (legacy aliases: %s)", legacy ? "yes" : "no");
 }
 
 void lua_api_unregister()
 {
-    std::lock_guard<std::mutex> lock(api_mutex);
-    // OBS does not provide individual proc_handler_remove; removing the
-    // module clears its contribution.  Just null out our pointers so any
-    // concurrent in-flight call safely fails (OBS won't call into freed
-    // memory as the module is still resident until obs_module_unload returns).
-    g_fc = nullptr;
-    g_rs = nullptr;
+	std::lock_guard<std::mutex> lock(api_mutex);
+	// OBS does not provide individual proc_handler_remove; removing the
+	// module clears its contribution.  Just null out our pointers so any
+	// concurrent in-flight call safely fails (OBS won't call into freed
+	// memory as the module is still resident until obs_module_unload returns).
+	g_fc = nullptr;
+	g_rs = nullptr;
 }

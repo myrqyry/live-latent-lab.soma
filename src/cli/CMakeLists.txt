@@ -12,7 +12,11 @@ target_include_directories(soma-cli PRIVATE ..)
 target_link_libraries(soma-cli PRIVATE Qt6::Core Qt6::Network)
 if(ENABLE_TESTS OR STARTER_ENABLE_HEADLESS_TESTS)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
-  add_test(NAME soma-cli COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/../../tests/soma-cli-contract.py" "$<TARGET_FILE:soma-cli>")
+  add_test(
+    NAME soma-cli
+    COMMAND
+      "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/../../tests/soma-cli-contract.py" "$<TARGET_FILE:soma-cli>"
+  )
   set_tests_properties(soma-cli PROPERTIES TIMEOUT 90)
 endif()
 

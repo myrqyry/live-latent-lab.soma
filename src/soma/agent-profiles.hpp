@@ -141,7 +141,11 @@ private:
 			QJsonDocument(QJsonObject{{"version", 1}, {"agents", array}}).toJson(QJsonDocument::Compact);
 		if (bytes.size() > 524288)
 			return fail("Agent file limit reached.");
-		if (preview_) { rows_ = next; error_.clear(); return true; }
+		if (preview_) {
+			rows_ = next;
+			error_.clear();
+			return true;
+		}
 		if (!QDir().mkpath(QFileInfo(file_).absolutePath()))
 			return fail("Cannot create bounded agent file.");
 		QLockFile lock(file_ + ".lock");

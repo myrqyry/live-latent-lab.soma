@@ -117,7 +117,9 @@ public:
 			if (send_->isEnabled() && reviewRemaining() > 0)
 				send_->click();
 		});
-		provider_->onChanged = [this] { reset(); };
+		provider_->onChanged = [this] {
+			reset();
+		};
 		reset();
 	}
 	void setExternalTarget(SomaForegroundProvider::Target target)
@@ -154,8 +156,8 @@ public:
 
 	void refreshCatalog()
 	{
-		if (runtime_->active() && !videoCapture_.running() && !audioCapture_.running() &&
-		    !sequenceRunning_ && !own_)
+		if (runtime_->active() && !videoCapture_.running() && !audioCapture_.running() && !sequenceRunning_ &&
+		    !own_)
 			refreshSources();
 	}
 
@@ -181,8 +183,10 @@ private:
 	}
 	void refreshSources()
 	{
-		const auto priorVideo = selected(video_) ? std::optional<soma::InspectionTarget>(*selected(video_)) : std::nullopt;
-		const auto priorAudio = selected(audio_) ? std::optional<soma::InspectionTarget>(*selected(audio_)) : std::nullopt;
+		const auto priorVideo = selected(video_) ? std::optional<soma::InspectionTarget>(*selected(video_))
+							 : std::nullopt;
+		const auto priorAudio = selected(audio_) ? std::optional<soma::InspectionTarget>(*selected(audio_))
+							 : std::nullopt;
 		const auto catalog = soma::inspection_catalog();
 		rows_ = catalog.rows;
 		QSignalBlocker vb(video_), ab(audio_);
@@ -223,9 +227,9 @@ private:
 	{
 		provider_->sync();
 		const auto remaining = reviewRemaining();
-		countdown_->setText(remaining > 0
-			? QString("Review expires in %1 s (oldest retained capture).").arg((remaining + 999) / 1000)
-			: QString{});
+		countdown_->setText(remaining > 0 ? QString("Review expires in %1 s (oldest retained capture).")
+							    .arg((remaining + 999) / 1000)
+						  : QString{});
 		countdown_->setVisible(remaining > 0);
 		bool busy = videoCapture_.running() || audioCapture_.running() || own_ || sequenceRunning_;
 		frame_->setEnabled(!busy && selected(video_));
@@ -235,11 +239,12 @@ private:
 		const bool hasImage = !image_.isEmpty() || sequence_.complete();
 		const bool hasAudio = !wav_.isEmpty();
 		const bool modelReady = provider_->ready() && (provider_->external() || (t && t->projectorConfigured));
-		const bool supported = provider_->external() ? !hasAudio :
-			t && (!hasImage || t->media.permits("image/jpeg")) && (!hasAudio || t->media.permits("audio/wav"));
+		const bool supported = provider_->external() ? !hasAudio
+							     : t && (!hasImage || t->media.permits("image/jpeg")) &&
+								       (!hasAudio || t->media.permits("audio/wav"));
 		send_->setEnabled(!busy && remaining > 0 && modelReady && supported &&
-			providerStamp_ == provider_->stamp() && runtime_->canInteract() &&
-			(hasImage || hasAudio) && !question_->text().trimmed().isEmpty());
+				  providerStamp_ == provider_->stamp() && runtime_->canInteract() &&
+				  (hasImage || hasAudio) && !question_->text().trimmed().isEmpty());
 		const auto embedding = runtime_->embeddingModel().target();
 		const bool ready = !busy && runtime_->localIndex().usable() && !runtime_->embeddingBusy() &&
 				   embedding && embedding->projectorConfigured &&
@@ -251,7 +256,8 @@ private:
 				return "Wait for the current capture or embedding request.";
 			if (!runtime_->localIndex().usable() || !embedding)
 				return "Start and bind an embedding model in Local memory.";
-			if (!embedding->projectorConfigured || !embedding->media.permits(frame ? "image/jpeg" : "audio/wav"))
+			if (!embedding->projectorConfigured ||
+			    !embedding->media.permits(frame ? "image/jpeg" : "audio/wav"))
 				return "Choose an embedding model with the required media support.";
 			if ((frame ? image_.isEmpty() : wav_.isEmpty()) || reviewRemaining() <= 0)
 				return "Capture fresh evidence first.";
@@ -261,14 +267,20 @@ private:
 		};
 		rememberFrame_->setToolTip(rememberHint(true));
 		rememberAudio_->setToolTip(rememberHint(false));
-		send_->setToolTip(busy ? "Wait for the current capture or request."
-				  : !modelReady ? (provider_->external() ? provider_->unavailable() : "Start a compatible multimodal generation model.")
-				  : !runtime_->canInteract() ? "Wait for the local model."
-				  : !hasImage && !hasAudio ? "Capture evidence first."
-				  : !supported ? (provider_->external() ? "External vision does not accept captured audio; use managed multimodal inference." : "Model does not support the captured media.")
-				  : providerStamp_ != provider_->stamp() ? "Model changed; capture again."
-				  : question_->text().trimmed().isEmpty() ? "Enter a question."
-				  : "Send the visible reviewed evidence locally (Enter).");
+		send_->setToolTip(
+			busy                       ? "Wait for the current capture or request."
+			: !modelReady              ? (provider_->external() ? provider_->unavailable()
+									    : "Start a compatible multimodal generation model.")
+			: !runtime_->canInteract() ? "Wait for the local model."
+			: !hasImage && !hasAudio   ? "Capture evidence first."
+			: !supported
+				? (provider_->external()
+					   ? "External vision does not accept captured audio; use managed multimodal inference."
+					   : "Model does not support the captured media.")
+			: providerStamp_ != provider_->stamp() ? "Model changed; capture again."
+			: question_->text().trimmed().isEmpty()
+				? "Enter a question."
+				: "Send the visible reviewed evidence locally (Enter).");
 	}
 	bool current(QComboBox *box) const
 	{

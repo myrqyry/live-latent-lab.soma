@@ -57,9 +57,17 @@ if(ENABLE_QT)
   )
 endif()
 
-target_sources(${CMAKE_PROJECT_NAME} PRIVATE src/plugin-main.c src/features/native-dock.cpp
-  src/framebridge/frame-capture.cpp src/framebridge/reference-image.cpp
-  src/framebridge/screenshot.cpp src/framebridge/lua-api.cpp src/framebridge/inspection-dock.cpp)
+target_sources(
+  ${CMAKE_PROJECT_NAME}
+  PRIVATE
+    src/plugin-main.c
+    src/features/native-dock.cpp
+    src/framebridge/frame-capture.cpp
+    src/framebridge/reference-image.cpp
+    src/framebridge/screenshot.cpp
+    src/framebridge/lua-api.cpp
+    src/framebridge/inspection-dock.cpp
+)
 
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE SOMA_MODULE_ID="${_name}")
 set_target_properties_plugin(${CMAKE_PROJECT_NAME} PROPERTIES OUTPUT_NAME ${_name})
@@ -68,12 +76,16 @@ target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE Qt6::Network)
 # Explicit opt-in: distributed builds must not acquire an unbundled runtime dependency.
 option(SOMA_ENABLE_OPENCV "Enable native OpenCV visual template search" OFF)
 if(SOMA_ENABLE_OPENCV)
-  find_package(OpenCV 4 REQUIRED COMPONENTS core imgproc features2d calib3d video)
+  find_package(
+    OpenCV
+    4
+    REQUIRED
+    COMPONENTS core imgproc features2d calib3d video
+  )
   target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE SOMA_OPENCV=1)
   target_include_directories(${CMAKE_PROJECT_NAME} SYSTEM PRIVATE ${OpenCV_INCLUDE_DIRS})
   target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE ${OpenCV_LIBS})
 endif()
-
 
 if(ENABLE_TESTS OR STARTER_ENABLE_HEADLESS_TESTS)
   enable_testing()
@@ -86,7 +98,10 @@ if(ENABLE_TESTS OR STARTER_ENABLE_HEADLESS_TESTS)
   target_compile_definitions(soma-module-test PRIVATE SOMA_MODULE_ID="${_name}")
   # C++ link driver preserves sanitizer runtime for the loaded C++ plugin.
   set_property(TARGET soma-module-test PROPERTY LINKER_LANGUAGE CXX)
-  add_test(NAME module-load COMMAND soma-module-test "$<TARGET_FILE:${CMAKE_PROJECT_NAME}>" "${CMAKE_CURRENT_SOURCE_DIR}/data")
+  add_test(
+    NAME module-load
+    COMMAND soma-module-test "$<TARGET_FILE:${CMAKE_PROJECT_NAME}>" "${CMAKE_CURRENT_SOURCE_DIR}/data"
+  )
 
   if(ENABLE_TESTS)
     add_executable(soma-visual-watchers-test tests/visual-watchers.cpp)

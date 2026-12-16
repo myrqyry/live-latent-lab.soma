@@ -38,9 +38,12 @@ public:
 	}
 	explicit Synapse(Read read, QString profileFile = {}, QString agentFile = {},
 			 ReadRenderPressure renderPressure = {}, std::function<GpuCapacity()> capacity = {})
-		: read_(std::move(read)), renderPressure_(std::move(renderPressure)),
+		: read_(std::move(read)),
+		  renderPressure_(std::move(renderPressure)),
 		  profiles_(profileFile),
-		  costProfile_(profileFile.isEmpty() ? QString{} : QFileInfo(profileFile).absolutePath() + "/model-cost-profile.json"),
+		  costProfile_(profileFile.isEmpty()
+				       ? QString{}
+				       : QFileInfo(profileFile).absolutePath() + "/model-cost-profile.json"),
 		  gpuCapacity_(std::move(capacity)),
 		  agents_(std::move(agentFile)),
 		  skills_(profileFile.isEmpty() ? QString{}
@@ -152,40 +155,65 @@ public:
 	}
 	// Read only existing producer procedures, on the control thread. An
 	// independent Soma subscription is not required. No model or capture starts.
-	void setVisualReader(std::function<QJsonObject()> reader){visualRead_=std::move(reader);}
-	void visualSelectionChanged(){invalidate();}
-	QJsonObject readPerception(const QString &family,const std::function<Perception()> &discover)
+	void setVisualReader(std::function<QJsonObject()> reader) { visualRead_ = std::move(reader); }
+	void visualSelectionChanged() { invalidate(); }
+	QJsonObject readPerception(const QString &family, const std::function<Perception()> &discover)
 	{
-		if(family=="Visual")
-			return active_ && visualRead_ ? visualRead_() :
-				QJsonObject{{"family",family},{"status","unavailable"},{"observations",QJsonArray{}}};
+		if (family == "Visual")
+			return active_ && visualRead_ ? visualRead_()
+						      : QJsonObject{{"family", family},
+								    {"status", "unavailable"},
+								    {"observations", QJsonArray{}}};
 		QJsonArray rows;
-		bool truncated=false;
-		const auto requested=[&](Family f){return family=="Both"||family==(f==Family::Sight?"Sight":"Sound");};
-		if(!active_||!read_||!discover)return {{"family",family},{"status","unavailable"},{"observations",rows}};
-		const auto inventory=discover();
-		const auto sample=[&](Family f,const Inventory &available,const std::optional<Endpoint>&selected){
-			if(!requested(f)||!available.valid)return;
-			int count=0;
-			for(const auto &endpoint:available.rows){
-				if(!endpoint.enabled||endpoint.ambiguous||(selected&&(endpoint.channel!=selected->channel||endpoint.kind!=selected->kind))||
-				   (f==Family::Sound&&endpoint.kind!="transcript"&&endpoint.kind!="classification"))continue;
-				if(count++>=8){truncated=true;break;}
-				const auto o=read_(f,endpoint);
-				if(!o||o->family!=f||o->channel!=endpoint.channel||o->kind!=endpoint.kind||!o->sequence)continue;
-				const auto text=QString::fromStdString(o->text);
-				auto candidate=rows;
-				candidate.append(QJsonObject{{"family",f==Family::Sight?"Sight":"Sound"},
-					{"channel",QString::fromStdString(o->channel)},{"kind",QString::fromStdString(o->kind)},
-					{"sequence",QString::number(o->sequence)},{"text",text},
-					{"freshness",f==Family::Sight?"producer accepted max_age_ms=750":"latest producer value; age unknown"}});
-				if(QJsonDocument(candidate).toJson(QJsonDocument::Compact).size()>6800){truncated=true;continue;}
-				rows=candidate;
+		bool truncated = false;
+		const auto requested = [&](Family f) {
+			return family == "Both" || family == (f == Family::Sight ? "Sight" : "Sound");
+		};
+		if (!active_ || !read_ || !discover)
+			return {{"family", family}, {"status", "unavailable"}, {"observations", rows}};
+		const auto inventory = discover();
+		const auto sample = [&](Family f, const Inventory &available, const std::optional<Endpoint> &selected) {
+			if (!requested(f) || !available.valid)
+				return;
+			int count = 0;
+			for (const auto &endpoint : available.rows) {
+				if (!endpoint.enabled || endpoint.ambiguous ||
+				    (selected &&
+				     (endpoint.channel != selected->channel || endpoint.kind != selected->kind)) ||
+				    (f == Family::Sound && endpoint.kind != "transcript" &&
+				     endpoint.kind != "classification"))
+					continue;
+				if (count++ >= 8) {
+					truncated = true;
+					break;
+				}
+				const auto o = read_(f, endpoint);
+				if (!o || o->family != f || o->channel != endpoint.channel ||
+				    o->kind != endpoint.kind || !o->sequence)
+					continue;
+				const auto text = QString::fromStdString(o->text);
+				auto candidate = rows;
+				candidate.append(QJsonObject{
+					{"family", f == Family::Sight ? "Sight" : "Sound"},
+					{"channel", QString::fromStdString(o->channel)},
+					{"kind", QString::fromStdString(o->kind)},
+					{"sequence", QString::number(o->sequence)},
+					{"text", text},
+					{"freshness", f == Family::Sight ? "producer accepted max_age_ms=750"
+									 : "latest producer value; age unknown"}});
+				if (QJsonDocument(candidate).toJson(QJsonDocument::Compact).size() > 6800) {
+					truncated = true;
+					continue;
+				}
+				rows = candidate;
 			}
 		};
-		sample(Family::Sight,inventory.sight,sight_);
-		sample(Family::Sound,inventory.sound,sound_);
-		return {{"family",family},{"status",rows.isEmpty()?"unavailable":"received"},{"observations",rows},{"truncated",truncated}};
+		sample(Family::Sight, inventory.sight, sight_);
+		sample(Family::Sound, inventory.sound, sound_);
+		return {{"family", family},
+			{"status", rows.isEmpty() ? "unavailable" : "received"},
+			{"observations", rows},
+			{"truncated", truncated}};
 	}
 	bool chatBusy() const { return llama_.busy() || stream_.busy(); }
 	uint64_t chatRevision() const { return chatRevision_; }
@@ -221,7 +249,8 @@ public:
 		  const QString &key, int maxTokens = 256, bool jsonObject = false)
 	{
 		return chatExternalMessages({port, model, key, 0},
-			QJsonArray{QJsonObject{{"role", "user"}, {"content", prompt}}}, std::move(cb), maxTokens, jsonObject);
+					    QJsonArray{QJsonObject{{"role", "user"}, {"content", prompt}}},
+					    std::move(cb), maxTokens, jsonObject);
 	}
 	bool chatExternalMessages(const ExternalGenerationTarget &target, const QJsonArray &messages,
 				  LlamaClient::Completion cb, int maxTokens = 256, bool jsonObject = false)
@@ -230,7 +259,8 @@ public:
 		if (!canInteract() || !cb || !LlamaClient::validRequest(port, model, messages, key, maxTokens))
 			return false;
 		retireSuggestion("Suggestion yielded to interactive request.");
-		const bool accepted = llama_.chatMessages(port, model, messages, std::move(cb), key, maxTokens, jsonObject);
+		const bool accepted =
+			llama_.chatMessages(port, model, messages, std::move(cb), key, maxTokens, jsonObject);
 		if (accepted)
 			++chatRevision_;
 		return accepted;
@@ -267,7 +297,7 @@ public:
 	QString importCostProfile(const QString &path, const ManagedModel::Config &config)
 	{
 		return costProfile_.importReceipt(readCostReceipt(path), config,
-			gpuCapacity_ ? gpuCapacity_() : readGpuCapacity());
+						  gpuCapacity_ ? gpuCapacity_() : readGpuCapacity());
 	}
 	bool clearCostProfile() { return costProfile_.clear(); }
 	QVector<CostProfileLibrary::Alternative> calibratedAlternatives(const ManagedModel::Config &config) const
@@ -292,20 +322,25 @@ public:
 		// Zero requested layers can still allocate GPU memory. Join the same
 		// cold-start protocol if an exact local calibration establishes it.
 		// Uncalibrated CPU starts retain their previous independent behavior.
-		const auto capacity = [this] { return gpuCapacity_ ? gpuCapacity_() : readGpuCapacity(); };
+		const auto capacity = [this] {
+			return gpuCapacity_ ? gpuCapacity_() : readGpuCapacity();
+		};
 		const bool calibrated = costProfile_.exists() && !selected.running();
 		const bool coordinateGpu = calibrated && config.gpuLayers == 0 &&
-			costProfile_.gate(config, capacity()).matched;
-		return selected.start(config, [&, this]() -> QString {
-			if (calibrated) {
-				// Read fresh capacity while the shared lease is held on Linux,
-				// so another cooperating cold loader cannot start in the gap.
-				const auto gate = costProfile_.gate(config, capacity());
-				if (gate.denied)
-					modelAdmissionStatus_ = gate.reason;
-			}
-			return modelAdmissionStatus_;
-		}, coordinateGpu);
+					   costProfile_.gate(config, capacity()).matched;
+		return selected.start(
+			config,
+			[&, this]() -> QString {
+				if (calibrated) {
+					// Read fresh capacity while the shared lease is held on Linux,
+					// so another cooperating cold loader cannot start in the gap.
+					const auto gate = costProfile_.gate(config, capacity());
+					if (gate.denied)
+						modelAdmissionStatus_ = gate.reason;
+				}
+				return modelAdmissionStatus_;
+			},
+			coordinateGpu);
 	}
 	void stopEmbedding() { embedding_.stop(); }
 	bool embeddingBusy() const { return embedClient_.busy(); }
@@ -444,13 +479,15 @@ public:
 		const auto cost = lastManagedCost();
 		if (!cost)
 			return {};
-		QString line = QString("Last completed non-streamed text request: %1 ms end-to-end").arg(cost->elapsedMs);
+		QString line =
+			QString("Last completed non-streamed text request: %1 ms end-to-end").arg(cost->elapsedMs);
 		if (cost->promptTokens)
 			line += QString(" · %1 input tokens").arg(*cost->promptTokens);
 		if (cost->completionTokens)
 			line += QString(" · %1 output tokens").arg(*cost->completionTokens);
 		if (cost->decodeTokensPerSecond)
-			line += QString(" · %1 tok/s decode (server reported)").arg(*cost->decodeTokensPerSecond, 0, 'f', 1);
+			line += QString(" · %1 tok/s decode (server reported)")
+					.arg(*cost->decodeTokensPerSecond, 0, 'f', 1);
 		return line;
 	}
 	void stopManaged() { managed_.stop(); }
@@ -474,14 +511,18 @@ public:
 	bool chatExternalActionTools(const ExternalGenerationTarget &target, const QString &prompt,
 				     const QJsonArray &tools, bool multi, LlamaClient::Completion completion,
 				     int maxTokens = 256, bool conversational = false, const QJsonArray &history = {},
-				     std::function<QJsonObject(QString)> readSense = {}, const QString &searchProgram = {})
+				     std::function<QJsonObject(QString)> readSense = {},
+				     const QString &searchProgram = {})
 	{
 		if (!canInteract() || !completion ||
-		    !LlamaClient::validActionTools(target.port, target.model, prompt, tools, target.key, maxTokens, bool(readSense)&&conversational, conversational))
+		    !LlamaClient::validActionTools(target.port, target.model, prompt, tools, target.key, maxTokens,
+						   bool(readSense) && conversational, conversational))
 			return false;
 		retireSuggestion("Suggestion yielded to interactive action proposal.");
 		const bool accepted = llama_.chatActionTools(target.port, target.model, prompt, tools, multi,
-						       std::move(completion), target.key, maxTokens, conversational, history,std::move(readSense),searchProgram);
+							     std::move(completion), target.key, maxTokens,
+							     conversational, history, std::move(readSense),
+							     searchProgram);
 		if (accepted)
 			++chatRevision_;
 		return accepted;
@@ -490,11 +531,13 @@ public:
 	bool chatManagedActionTools(const QString &prompt, const QJsonArray &tools, bool multi,
 				    LlamaClient::Completion completion, int maxTokens = 256,
 				    bool conversational = false, const QJsonArray &history = {},
-				     std::function<QJsonObject(QString)> readSense = {}, const QString &searchProgram = {})
+				    std::function<QJsonObject(QString)> readSense = {},
+				    const QString &searchProgram = {})
 	{
 		const auto target = managed_.target();
 		if (!target || !completion || !canInteract() ||
-		    !LlamaClient::validActionTools(target->port, target->model, prompt, tools, target->key, maxTokens, bool(readSense)&&conversational, conversational))
+		    !LlamaClient::validActionTools(target->port, target->model, prompt, tools, target->key, maxTokens,
+						   bool(readSense) && conversational, conversational))
 			return false;
 		retireSuggestion("Suggestion yielded to interactive action proposal.");
 		if (!active_ || managedCompletion_ || chatBusy() || peer_.busy())
@@ -507,7 +550,7 @@ public:
 				    if (cb)
 					    cb(t, e);
 			    },
-			    target->key, maxTokens, conversational, history,std::move(readSense),searchProgram)) {
+			    target->key, maxTokens, conversational, history, std::move(readSense), searchProgram)) {
 			++chatRevision_;
 			return true;
 		}
@@ -518,13 +561,15 @@ public:
 	// External vision uses standard inline image_url parts. Audio support
 	// is not inferred from a model name or the text completion endpoint.
 	bool chatExternalImages(const ExternalGenerationTarget &target, const QString &prompt,
-				const QList<LocalMedia> &media, LlamaClient::Completion completion, int maxTokens = 1536)
+				const QList<LocalMedia> &media, LlamaClient::Completion completion,
+				int maxTokens = 1536)
 	{
 		for (const auto &m : media)
 			if (m.mime != "image/jpeg" && m.mime != "image/png")
 				return false;
 		if (!completion || !canInteract() ||
-		    !LlamaClient::validMediaBatch(target.port, target.model, prompt, media, target.key, maxTokens, true))
+		    !LlamaClient::validMediaBatch(target.port, target.model, prompt, media, target.key, maxTokens,
+						  true))
 			return false;
 		retireSuggestion("Suggestion yielded to interactive image request.");
 		const bool accepted = llama_.chatMediaBatch(target.port, target.model, prompt, media,

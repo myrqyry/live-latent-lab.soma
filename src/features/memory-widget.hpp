@@ -29,7 +29,9 @@ public:
 		  runtime_(std::move(runtime))
 	{
 		auto *layout = new QVBoxLayout(this);
-		auto *intro = new QLabel("Optional local Chimera vector server (default port 9931). For built-in semantic memory without Chimera, use Local memory.",this);
+		auto *intro = new QLabel(
+			"Optional local Chimera vector server (default port 9931). For built-in semantic memory without Chimera, use Local memory.",
+			this);
 		intro->setObjectName("soma-memory-intro");
 		intro->setWordWrap(true);
 		layout->addWidget(intro);
@@ -171,27 +173,33 @@ public:
 				embeddingResult->setPlainText("Media unsupported, model unavailable or busy.");
 		});
 		auto busy = [=](bool active) {
-			const bool keyValid=soma::MemoryClient::valid_key(key->text());
-			const bool collectionValid=soma::MemoryClient::valid_collection(collection->text());
-			const bool ready=runtime_->active()&&!active&&keyValid&&collectionValid;
-			const auto text=input->toPlainText();
+			const bool keyValid = soma::MemoryClient::valid_key(key->text());
+			const bool collectionValid = soma::MemoryClient::valid_collection(collection->text());
+			const bool ready = runtime_->active() && !active && keyValid && collectionValid;
+			const auto text = input->toPlainText();
 			create->setEnabled(ready);
-			ingest->setEnabled(ready&&soma::MemoryClient::valid_text(text,32768)&&
-				soma::MemoryClient::valid_text(source->text(),1024));
-			search->setEnabled(ready&&soma::MemoryClient::valid_text(text,8192));
+			ingest->setEnabled(ready && soma::MemoryClient::valid_text(text, 32768) &&
+					   soma::MemoryClient::valid_text(source->text(), 1024));
+			search->setEnabled(ready && soma::MemoryClient::valid_text(text, 8192));
 			cancel->setEnabled(active);
-			const QString reason=!keyValid?"Enter a valid Chimera API key.":
-				!collectionValid?"Enter a collection name (1–64 letters, digits, underscores or hyphens).":
-				!soma::MemoryClient::valid_text(text,8192)?"Enter a query of up to 8192 UTF-8 bytes to search.":QString();
+			const QString reason =
+				!keyValid ? "Enter a valid Chimera API key."
+				: !collectionValid
+					? "Enter a collection name (1–64 letters, digits, underscores or hyphens)."
+				: !soma::MemoryClient::valid_text(text, 8192)
+					? "Enter a query of up to 8192 UTF-8 bytes to search."
+					: QString();
 			formStatus->setText(reason);
 			formStatus->setVisible(!reason.isEmpty());
 			search->setToolTip(reason);
-			create->setToolTip(!keyValid||!collectionValid?reason:QString());
-			ingest->setToolTip(!keyValid||!collectionValid?reason:"Enter text (up to 32768 UTF-8 bytes) and document provenance.");
+			create->setToolTip(!keyValid || !collectionValid ? reason : QString());
+			ingest->setToolTip(!keyValid || !collectionValid
+						   ? reason
+						   : "Enter text (up to 32768 UTF-8 bytes) and document provenance.");
 		};
-		for(auto *field:{key,collection,source})
-			connect(field,&QLineEdit::textChanged,this,[=]{busy(runtime_->memoryBusy());});
-		connect(input,&QPlainTextEdit::textChanged,this,[=]{busy(runtime_->memoryBusy());});
+		for (auto *field : {key, collection, source})
+			connect(field, &QLineEdit::textChanged, this, [=] { busy(runtime_->memoryBusy()); });
+		connect(input, &QPlainTextEdit::textChanged, this, [=] { busy(runtime_->memoryBusy()); });
 		busy(false);
 		auto complete = [output, busy](QJsonObject result, QString error) {
 			busy(false);

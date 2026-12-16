@@ -27,7 +27,9 @@ public:
 			this);
 		note->setWordWrap(true);
 		layout->addWidget(note);
-		prerequisite_ = new QLabel("No compatible Sound or Sight creative source found. Install the relevant plugin and add a speech, image, or audio generator source, then refresh.", this);
+		prerequisite_ = new QLabel(
+			"No compatible Sound or Sight creative source found. Install the relevant plugin and add a speech, image, or audio generator source, then refresh.",
+			this);
 		prerequisite_->setObjectName("soma-creative-prerequisite");
 		prerequisite_->setWordWrap(true);
 		prerequisite_->setTextFormat(Qt::PlainText);
@@ -155,7 +157,10 @@ public:
 			if (isVisible())
 				sync();
 		});
-		provider_->onChanged = [this] { retireDraft(); sync(); };
+		provider_->onChanged = [this] {
+			retireDraft();
+			sync();
+		};
 		timer->start(500);
 		sync();
 	}
@@ -184,12 +189,14 @@ public:
 			refreshTargets();
 		}
 	}
+
 protected:
 	void showEvent(QShowEvent *e) override
 	{
 		QWidget::showEvent(e);
 		refreshCatalog();
 	}
+
 private:
 	std::optional<soma::CreativeTarget> selected() const
 	{
@@ -289,9 +296,8 @@ private:
 		send_->setText(image   ? "Generate reviewed image prompt"
 			       : music ? "Generate reviewed audio prompt"
 				       : "Send reviewed speech locally");
-		draft_->setEnabled(target && runtime_->active() && provider_->ready() &&
-				   runtime_->canInteract() && !prompt_->text().trimmed().isEmpty() &&
-				   prompt_->text().toUtf8().size() <= 2048);
+		draft_->setEnabled(target && runtime_->active() && provider_->ready() && runtime_->canInteract() &&
+				   !prompt_->text().trimmed().isEmpty() && prompt_->text().toUtf8().size() <= 2048);
 		send_->setEnabled(
 			runtime_->active() && !sent_ && !bytes.trimmed().isEmpty() && !bytes.contains('\0') &&
 			(speech || (!bytes.contains('<') && !bytes.contains('>'))) &&
@@ -338,30 +344,28 @@ private:
 		const auto stamp = draftStamp_;
 		QPointer<SomaCreativeWidget> guard(this);
 		draftPending_ = provider_->submit(
-			    (image ? "Write only a plain-text image generation prompt, no model tags, formatting or tool calls. Request: "
-			     : music ? "Write only a plain-text music or sound effect generation prompt, no model tags, formatting or tool calls. Request: "
-				     : "Write only the spoken text, no formatting or tool calls. Request: ") +
-				    request,
-			    [guard, epoch, stamp, image, music](QString text, QString error) {
-				    if (!guard || guard->epoch_ != epoch)
-					    return;
-				    if (guard->provider_->stamp() != stamp || !guard->runtime_->active()) {
-					    guard->retireDraft();
-					    guard->sync();
-					    return;
-				    }
-				    guard->draftPending_ = false;
-				    if (error.isEmpty() && text.toUtf8().size() <= (image   ? 8192
-										    : music ? 7500
-											    : 16384)) {
-					    guard->text_->setPlainText(text);
-					    guard->result_->setText("Draft ready. Review before sending.");
-				    } else
-					    guard->result_->setText(
-						    error.isEmpty() ? "Draft exceeds destination budget." : error);
-				    guard->sync();
-			    },
-			    512);
+			(image ? "Write only a plain-text image generation prompt, no model tags, formatting or tool calls. Request: "
+			 : music ? "Write only a plain-text music or sound effect generation prompt, no model tags, formatting or tool calls. Request: "
+				 : "Write only the spoken text, no formatting or tool calls. Request: ") +
+				request,
+			[guard, epoch, stamp, image, music](QString text, QString error) {
+				if (!guard || guard->epoch_ != epoch)
+					return;
+				if (guard->provider_->stamp() != stamp || !guard->runtime_->active()) {
+					guard->retireDraft();
+					guard->sync();
+					return;
+				}
+				guard->draftPending_ = false;
+				if (error.isEmpty() && text.toUtf8().size() <= (image ? 8192 : music ? 7500 : 16384)) {
+					guard->text_->setPlainText(text);
+					guard->result_->setText("Draft ready. Review before sending.");
+				} else
+					guard->result_->setText(error.isEmpty() ? "Draft exceeds destination budget."
+										: error);
+				guard->sync();
+			},
+			512);
 		if (draftPending_)
 			result_->setText("Drafting locally…");
 		else

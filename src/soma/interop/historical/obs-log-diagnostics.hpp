@@ -50,35 +50,46 @@ inline QJsonObject analyze_obs_log(const QString &text)
 		QStringList patterns;
 	};
 	const Rule rules[] = {
-		{"module_load", "Plugin module load or initialization failure",
+		{"module_load",
+		 "Plugin module load or initialization failure",
 		 "Check plugin version, dependencies and the original matching log line.",
 		 {"failed to load module file", "failed to initialize module", "compiled with newer libobs"}},
-		{"encoder_failure", "Encoder error",
+		{"encoder_failure",
+		 "Encoder error",
 		 "Check the selected encoder, driver compatibility and available encoder capacity.",
 		 {"nvenc error", "nvenc.openfailed", "amf error", "encoding overloaded", "encode overloaded"}},
-		{"audio_device", "Audio device open or initialization failure",
+		{"audio_device",
+		 "Audio device open or initialization failure",
 		 "Check device availability, permissions and OBS audio settings.",
 		 {"failed to open audio", "failed to initialize audio"}},
-		{"graphics_failure", "Graphics device or texture creation failure",
+		{"graphics_failure",
+		 "Graphics device or texture creation failure",
 		 "Check graphics driver and render resource availability.",
 		 {"d3d device lost", "failed to create texture", "dxgi_error_device_removed"}},
-		{"connection_failure", "Connection failure",
+		{"connection_failure",
+		 "Connection failure",
 		 "Check the affected output, endpoint and network; the log alone does not identify the cause.",
 		 {"connection timed out", "connection refused", "failed to connect", "low upload bandwidth"}},
-		{"source_failure", "Source creation failure",
+		{"source_failure",
+		 "Source creation failure",
 		 "Check the affected source type and whether its provider loaded.",
 		 {"failed to create source"}},
-		{"file_write", "File write failure",
+		{"file_write",
+		 "File write failure",
 		 "Check the affected destination, available space and write permissions.",
 		 {"error while writing", "failed to write file"}},
-		{"unclean_exit", "Previous unclean shutdown reported",
+		{"unclean_exit",
+		 "Previous unclean shutdown reported",
 		 "Inspect the prior session log and crash report, if available.",
 		 {"unclean shutdown detected"}},
-		{"allocation_failure", "Allocation failure reported",
+		{"allocation_failure",
+		 "Allocation failure reported",
 		 "Check memory pressure and the component reporting the error.",
 		 {"out of memory", "bad_alloc"}},
 	};
-	struct Count { int lines = 0, first = 0; };
+	struct Count {
+		int lines = 0, first = 0;
+	};
 	Count counts[sizeof(rules) / sizeof(rules[0])]{};
 	static const QRegularExpression timestamp(QStringLiteral(R"(^\d{2}:\d{2}:\d{2}\.\d{3}: )"));
 	// Match OBS's actual output-stop and video-stop summaries. Never sum
@@ -91,8 +102,8 @@ inline QJsonObject analyze_obs_log(const QString &text)
 		R"(^Video stopped, number of skipped frames due to encoding lag: ([0-9]+)/([0-9]+) \(([0-9]+(?:\.[0-9]+)?)%\)$)"));
 	QJsonObject metrics;
 	int invalidMetrics = 0;
-	const auto collect = [&](const QString &body, const QRegularExpression &pattern,
-				 const char *id, bool hasTotal, int line) {
+	const auto collect = [&](const QString &body, const QRegularExpression &pattern, const char *id, bool hasTotal,
+				 int line) {
 		const auto m = pattern.match(body);
 		if (!m.hasMatch())
 			return;
@@ -100,9 +111,8 @@ inline QJsonObject analyze_obs_log(const QString &text)
 		const auto count = m.captured(1).toLongLong(&countOk);
 		const auto percent = m.captured(hasTotal ? 3 : 2).toDouble(&percentOk);
 		const auto total = hasTotal ? m.captured(2).toLongLong(&totalOk) : 0;
-		if (!countOk || count < 0 || count > 9007199254740991LL ||
-		    !percentOk || !std::isfinite(percent) || percent < 0 || percent > 100 ||
-		    (count == 0 && percent != 0) ||
+		if (!countOk || count < 0 || count > 9007199254740991LL || !percentOk || !std::isfinite(percent) ||
+		    percent < 0 || percent > 100 || (count == 0 && percent != 0) ||
 		    (hasTotal && (!totalOk || total <= 0 || total > 9007199254740991LL || count > total ||
 				  std::abs(100.0 * double(count) / double(total) - percent) > 0.051))) {
 			++invalidMetrics;
@@ -144,12 +154,17 @@ inline QJsonObject analyze_obs_log(const QString &text)
 	QJsonArray findings;
 	for (size_t j = 0; j < sizeof(rules) / sizeof(rules[0]); ++j) {
 		if (counts[j].lines)
-			findings.append(QJsonObject{{"id", rules[j].id}, {"label", rules[j].label},
-				{"next_check", rules[j].check}, {"matched_lines", counts[j].lines},
-				{"first_line", counts[j].first}});
+			findings.append(QJsonObject{{"id", rules[j].id},
+						    {"label", rules[j].label},
+						    {"next_check", rules[j].check},
+						    {"matched_lines", counts[j].lines},
+						    {"first_line", counts[j].first}});
 	}
-	return {{"status", "analyzed"}, {"timestamped_lines", timestamped}, {"findings", findings},
-		{"frame_metrics", metrics}, {"invalid_frame_metrics", invalidMetrics}};
+	return {{"status", "analyzed"},
+		{"timestamped_lines", timestamped},
+		{"findings", findings},
+		{"frame_metrics", metrics},
+		{"invalid_frame_metrics", invalidMetrics}};
 }
 
 inline QJsonObject analyze_obs_log_file(const QString &path)
@@ -196,8 +211,8 @@ inline QJsonObject analyze_obs_saved_log(const QString &directory, bool previous
 	if (directory.isEmpty() || !QDir::isAbsolutePath(directory) || !QDir(directory).exists())
 		return {{"status", "unavailable"}};
 	QDirIterator entries(directory, {"*.txt"}, QDir::Files | QDir::NoSymLinks);
-	static const QRegularExpression pattern(QStringLiteral(
-		R"(^([0-9]{4}-[0-9]{2}-[0-9]{2}) ([0-9]{2}-[0-9]{2}-[0-9]{2})\.txt$)"));
+	static const QRegularExpression pattern(
+		QStringLiteral(R"(^([0-9]{4}-[0-9]{2}-[0-9]{2}) ([0-9]{2}-[0-9]{2}-[0-9]{2})\.txt$)"));
 	QString newest, second;
 	int examined = 0;
 	while (entries.hasNext()) {
@@ -237,24 +252,27 @@ inline QString obs_log_review(const QJsonObject &report)
 		return "No timestamped OBS log lines recognized.";
 	const auto findings = report.value("findings").toArray();
 	QString out = QString("Historical log — %1 timestamped lines checked\n")
-		.arg(report.value("timestamped_lines").toInt());
+			      .arg(report.value("timestamped_lines").toInt());
 	if (report.value("selection") == "latest_saved" || report.value("selection") == "previous_saved")
 		out += QString("%1 saved log by session filename; not verified as the running session.\n")
-			.arg(report.value("selection") == "latest_saved" ? "Latest" : "Previous");
+			       .arg(report.value("selection") == "latest_saved" ? "Latest" : "Previous");
 	if (findings.isEmpty())
 		out += "No known failure signatures matched. This does not establish health.\n";
 	for (const auto &v : findings) {
 		const auto f = v.toObject();
 		out += QString("%1 — %2 matching lines (first line %3)\n  %4\n")
-			.arg(f.value("label").toString()).arg(f.value("matched_lines").toInt())
-			.arg(f.value("first_line").toInt()).arg(f.value("next_check").toString());
+			       .arg(f.value("label").toString())
+			       .arg(f.value("matched_lines").toInt())
+			       .arg(f.value("first_line").toInt())
+			       .arg(f.value("next_check").toString());
 	}
 	const auto metrics = report.value("frame_metrics").toObject();
 	if (!metrics.isEmpty()) {
 		out += "\nFrame-loss summaries (highest reported percentage per category; not summed)\n";
-		for (const auto &entry : QList<QPair<QString, QString>>{
-			{"render_lag", "Rendering lag/stalls"}, {"encoding_lag", "Encoding lag"},
-			{"network_drop", "Bandwidth/connection drops"}}) {
+		for (const auto &entry :
+		     QList<QPair<QString, QString>>{{"render_lag", "Rendering lag/stalls"},
+						    {"encoding_lag", "Encoding lag"},
+						    {"network_drop", "Bandwidth/connection drops"}}) {
 			const auto m = metrics.value(entry.first).toObject();
 			if (m.isEmpty())
 				continue;
@@ -262,14 +280,15 @@ inline QString obs_log_review(const QJsonObject &report)
 			if (m.contains("total_frames"))
 				out += QString(" / %1").arg(m.value("total_frames").toInteger());
 			out += QString(" (%1%), line %2, %3 report(s)\n")
-				.arg(m.value("reported_percent").toDouble(), 0, 'f', 1)
-				.arg(m.value("line").toInt()).arg(m.value("samples").toInt());
+				       .arg(m.value("reported_percent").toDouble(), 0, 'f', 1)
+				       .arg(m.value("line").toInt())
+				       .arg(m.value("samples").toInt());
 		}
 	}
 	if (report.value("invalid_frame_metrics").toInt())
 		out += QString("%1 inconsistent frame-loss reports ignored.\n")
-			.arg(report.value("invalid_frame_metrics").toInt());
+			       .arg(report.value("invalid_frame_metrics").toInt());
 	return out + "Heuristic historical evidence, not a root-cause verdict or current OBS state. "
-		"Raw log text is not included.";
+		     "Raw log text is not included.";
 }
 } // namespace synapse

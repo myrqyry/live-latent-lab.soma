@@ -93,8 +93,9 @@ public:
 			use->setEnabled(list->isEnabled() && list->currentIndex() >= 0);
 			preset->setEnabled(enabled);
 			external->setEnabled(runtime_->active() && (managed_->isChecked() || externalConfigured()));
-			external->setText(externalConfigured() ? "Use external model in Chat" :
-				managed_->isChecked() ? "Configure external server" : "Use external model in Chat");
+			external->setText(externalConfigured()    ? "Use external model in Chat"
+					  : managed_->isChecked() ? "Configure external server"
+								  : "Use external model in Chat");
 		};
 		auto invalidateCatalog = [=] {
 			catalog_.cancel();
@@ -335,9 +336,9 @@ public:
 	std::function<void()> onUseExternalChat;
 	bool externalConfigured() const
 	{
-		const auto t=externalTarget();
-		return soma::LlamaClient::validRequest(t.port,t.model,
-			QJsonArray{QJsonObject{{"role","user"},{"content","probe"}}},t.key,1);
+		const auto t = externalTarget();
+		return soma::LlamaClient::validRequest(
+			t.port, t.model, QJsonArray{QJsonObject{{"role", "user"}, {"content", "probe"}}}, t.key, 1);
 	}
 	QWidget *connectionSettings() const { return connections_; }
 	soma::ExternalGenerationTarget externalTarget() const

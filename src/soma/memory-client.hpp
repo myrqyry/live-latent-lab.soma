@@ -93,11 +93,12 @@ private:
 				    return std::isfinite(norm) && norm > 0;
 			    });
 	}
+
 public:
 	static bool valid_key(const QString &key)
 	{
-		return !key.trimmed().isEmpty() && key.size() <= 1024 &&
-			!key.contains(QChar(13)) && !key.contains(QChar(10));
+		return !key.trimmed().isEmpty() && key.size() <= 1024 && !key.contains(QChar(13)) &&
+		       !key.contains(QChar(10));
 	}
 	static bool valid_collection(const QString &name)
 	{
@@ -108,6 +109,7 @@ public:
 	{
 		return !value.trimmed().isEmpty() && value.toUtf8().size() <= limit;
 	}
+
 private:
 	using Validator = std::function<bool(const QJsonObject &)>;
 	bool post(quint16 port, const QString &key, const QString &path, const QJsonObject &body, Completion cb,

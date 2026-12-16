@@ -28,7 +28,9 @@ public:
 			this);
 		note->setWordWrap(true);
 		layout->addWidget(note);
-		prerequisite_ = new QLabel("No compatible Framerot Instrument filter found. Install Framerot and add an enabled Instrument filter to a source, then refresh.", this);
+		prerequisite_ = new QLabel(
+			"No compatible Framerot Instrument filter found. Install Framerot and add an enabled Instrument filter to a source, then refresh.",
+			this);
 		prerequisite_->setObjectName("soma-instrument-prerequisite");
 		prerequisite_->setWordWrap(true);
 		prerequisite_->setTextFormat(Qt::PlainText);
@@ -212,8 +214,8 @@ private:
 		bool ok = provider_->submit(
 			prompt,
 			[guard, epoch, revision](QString answer, QString error) {
-				if (!guard || guard->epoch_ != epoch ||
-				    guard->provider_->stamp() != revision || !guard->currentTarget())
+				if (!guard || guard->epoch_ != epoch || guard->provider_->stamp() != revision ||
+				    !guard->currentTarget())
 					return;
 				auto obj = answer.toUtf8().size() <= 16 * 1024
 						   ? QJsonDocument::fromJson(answer.toUtf8()).object()

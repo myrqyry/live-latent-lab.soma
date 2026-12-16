@@ -21,13 +21,20 @@ enum class ActionOutcome {
 inline QString action_outcome_name(ActionOutcome o)
 {
 	switch (o) {
-	case ActionOutcome::None: return QStringLiteral("no proposal");
-	case ActionOutcome::Verified: return QStringLiteral("verified");
-	case ActionOutcome::AlreadySatisfied: return QStringLiteral("already satisfied");
-	case ActionOutcome::Stale: return QStringLiteral("stale");
-	case ActionOutcome::Refused: return QStringLiteral("refused");
-	case ActionOutcome::Unverified: return QStringLiteral("submitted; readback not verified");
-	case ActionOutcome::Failed: return QStringLiteral("failed");
+	case ActionOutcome::None:
+		return QStringLiteral("no proposal");
+	case ActionOutcome::Verified:
+		return QStringLiteral("verified");
+	case ActionOutcome::AlreadySatisfied:
+		return QStringLiteral("already satisfied");
+	case ActionOutcome::Stale:
+		return QStringLiteral("stale");
+	case ActionOutcome::Refused:
+		return QStringLiteral("refused");
+	case ActionOutcome::Unverified:
+		return QStringLiteral("submitted; readback not verified");
+	case ActionOutcome::Failed:
+		return QStringLiteral("failed");
 	}
 	return QStringLiteral("failed");
 }
@@ -57,10 +64,9 @@ struct ActionReceipt {
 				    : evidence == EvidenceKind::SettingsReadback ? QStringLiteral("settings-readback")
 				    : evidence == EvidenceKind::AttachmentReadback
 					    ? QStringLiteral("attachment-readback")
-				    : evidence == EvidenceKind::ProviderAck ? QStringLiteral("provider-ack")
-								    : evidence == EvidenceKind::DeferredEffect
-					    ? QStringLiteral("deferred-effect")
-					    : QStringLiteral("precondition")}};
+				    : evidence == EvidenceKind::ProviderAck    ? QStringLiteral("provider-ack")
+				    : evidence == EvidenceKind::DeferredEffect ? QStringLiteral("deferred-effect")
+									       : QStringLiteral("precondition")}};
 	}
 };
 
@@ -99,8 +105,8 @@ inline ActionReceipt receipt_for_legacy(const QString &legacy, EvidenceKind tier
 {
 	const auto outcome = action_outcome_from(legacy);
 	EvidenceKind evidence = tier;
-	if (outcome == ActionOutcome::Stale || outcome == ActionOutcome::None ||
-	    outcome == ActionOutcome::Refused || outcome == ActionOutcome::Failed)
+	if (outcome == ActionOutcome::Stale || outcome == ActionOutcome::None || outcome == ActionOutcome::Refused ||
+	    outcome == ActionOutcome::Failed)
 		evidence = EvidenceKind::Precondition;
 	return {outcome, evidence};
 }

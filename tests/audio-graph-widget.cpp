@@ -144,28 +144,33 @@ int main(int argc, char **argv)
 			if (!fixture.server.listen(QHostAddress::LocalHost))
 				return 30;
 			auto *provider = widget.findChild<QComboBox *>("soma-graph-provider");
-			if (!provider || provider->currentIndex()!=0)
+			if (!provider || provider->currentIndex() != 0)
 				return 31;
 			widget.setExternalTarget([&]() -> std::optional<soma::ExternalGenerationTarget> {
-				return soma::ExternalGenerationTarget{fixture.server.serverPort(), "composer-fixture", {}, fixture.revision};
+				return soma::ExternalGenerationTarget{fixture.server.serverPort(),
+								      "composer-fixture",
+								      {},
+								      fixture.revision};
 			});
 			provider->setCurrentIndex(1);
-			fixture.expectedPrompt="External graph fixture";
-			fixture.response=R"({"schema":1,"nodes":[{"effect":"gain","params":{"gain_db":-3},"inputs":[{"source":-1,"weight":1}]}],"output":0})";
+			fixture.expectedPrompt = "External graph fixture";
+			fixture.response =
+				R"({"schema":1,"nodes":[{"effect":"gain","params":{"gain_db":-3},"inputs":[{"source":-1,"weight":1}]}],"output":0})";
 			request->setText(fixture.expectedPrompt);
 			const auto before = soma::graph_current(graph);
-			if (!waitFor([&] {return compose->isEnabled();}) || runtime->managed().running())
+			if (!waitFor([&] { return compose->isEnabled(); }) || runtime->managed().running())
 				return 32;
 			compose->click();
-			if (!waitFor([&] {return status->text().startsWith("Draft generated");}) ||
-			    fixture.requests!=1 || !fixture.wire || soma::graph_current(graph)!=before || apply->isEnabled())
+			if (!waitFor([&] { return status->text().startsWith("Draft generated"); }) ||
+			    fixture.requests != 1 || !fixture.wire || soma::graph_current(graph) != before ||
+			    apply->isEnabled())
 				return 33;
 			const auto generated = draft->toPlainText();
-			fixture.response="{}";
+			fixture.response = "{}";
 			compose->click();
 			++fixture.revision;
-			if (!waitFor([&] {return compose->isEnabled();}) || fixture.requests!=2 ||
-			    draft->toPlainText()!=generated || soma::graph_current(graph)!=before)
+			if (!waitFor([&] { return compose->isEnabled(); }) || fixture.requests != 2 ||
+			    draft->toPlainText() != generated || soma::graph_current(graph) != before)
 				return 34;
 			provider->setCurrentIndex(0);
 			widget.setExternalTarget({});

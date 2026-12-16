@@ -79,9 +79,10 @@ int main(int argc, char **argv)
 									  bytes.contains("property_values_included")
 								  ? R"({"choices":[{"message":{"content":"Read-only inspection fixture"}}]})"
 							  : bytes.contains("An authored musical structure cue") &&
-                                  bytes.contains("chorus power") && bytes.contains("position_ms")
-                                  ? R"({"choices":[{"message":{"content":"Music structure fixture response"}}]})"
-                              : bytes.contains("public audience event") &&
+									  bytes.contains("chorus power") &&
+									  bytes.contains("position_ms")
+								  ? R"({"choices":[{"message":{"content":"Music structure fixture response"}}]})"
+							  : bytes.contains("public audience event") &&
 									  bytes.contains("Hello scoped audience")
 								  ? R"({"choices":[{"message":{"content":"Audience fixture response"}}]})"
 							  : bytes.contains("retrieved_notes") &&
@@ -129,21 +130,47 @@ int main(int argc, char **argv)
 
 				if (auth && chat && bytes.contains("Select and draft ONE MCP tool invocation")) {
 					const auto request = QJsonDocument::fromJson(bytes.mid(split + 4)).object();
-					const auto prompt = request.value("messages").toArray().last().toObject().value("content").toString();
-					const auto input = QJsonDocument::fromJson(prompt.mid(prompt.indexOf('\n') + 1).toUtf8()).object();
+					const auto prompt = request.value("messages")
+								    .toArray()
+								    .last()
+								    .toObject()
+								    .value("content")
+								    .toString();
+					const auto input =
+						QJsonDocument::fromJson(prompt.mid(prompt.indexOf('\n') + 1).toUtf8())
+							.object();
 					const auto catalog = input.value("tools").toArray();
 					const bool exact = catalog.size() == 2 &&
-						catalog[0].toObject().value("name") == "status" &&
-						catalog[1].toObject().value("name") == "echo" &&
-						catalog[1].toObject().value("inputSchema").toObject().value("required").toArray() == QJsonArray{"text"};
+							   catalog[0].toObject().value("name") == "status" &&
+							   catalog[1].toObject().value("name") == "echo" &&
+							   catalog[1].toObject()
+									   .value("inputSchema")
+									   .toObject()
+									   .value("required")
+									   .toArray() == QJsonArray{"text"};
 					const auto question = input.value("request").toString();
-					const auto answer = !exact || question == "MCP invalid selection fixture"
-						? QJsonObject{{"tool","invented"},{"arguments",QJsonObject{}}}
+					const auto answer =
+						!exact || question == "MCP invalid selection fixture"
+							? QJsonObject{{"tool", "invented"},
+								      {"arguments", QJsonObject{}}}
 						: question == "MCP no matching tool fixture"
-						? QJsonObject{{"tool",QJsonValue::Null},{"arguments",QJsonObject{}}}
-						: QJsonObject{{"tool","echo"},{"arguments",QJsonObject{{"text","selected MCP fixture"}}}};
-					body = QJsonDocument(QJsonObject{{"choices",QJsonArray{QJsonObject{{"message",QJsonObject{
-						{"content",QString::fromUtf8(QJsonDocument(answer).toJson(QJsonDocument::Compact))}}}}}}}).toJson(QJsonDocument::Compact);
+							? QJsonObject{{"tool", QJsonValue::Null},
+								      {"arguments", QJsonObject{}}}
+							: QJsonObject{{"tool", "echo"},
+								      {"arguments",
+								       QJsonObject{{"text", "selected MCP fixture"}}}};
+					body = QJsonDocument(
+						       QJsonObject{
+							       {"choices",
+								QJsonArray{QJsonObject{
+									{"message",
+									 QJsonObject{
+										 {"content",
+										  QString::fromUtf8(
+											  QJsonDocument(answer).toJson(
+												  QJsonDocument::
+													  Compact))}}}}}}})
+						       .toJson(QJsonDocument::Compact);
 				}
 				if (auth && chat && bytes.contains("Draft arguments ONLY for the selected MCP tool") &&
 				    bytes.contains("MCP echo fixture"))
@@ -169,8 +196,8 @@ int main(int argc, char **argv)
 
 				if (auth && chat &&
 				    (bytes.contains("Transform Soma fixture color in Soma fixture second scene") ||
-			     bytes.contains("Crop Soma fixture color in Soma fixture second scene") ||
-			     bytes.contains("Anchor Soma fixture color in Soma fixture second scene"))) {
+				     bytes.contains("Crop Soma fixture color in Soma fixture second scene") ||
+				     bytes.contains("Anchor Soma fixture color in Soma fixture second scene"))) {
 					const auto request = QJsonDocument::fromJson(bytes.mid(split + 4)).object();
 					const auto policy = request.value("messages")
 								    .toArray()
@@ -209,16 +236,24 @@ int main(int argc, char **argv)
 					if (!target.isEmpty() && advertised) {
 						const auto args = QString::fromUtf8(
 							QJsonDocument(
-								QJsonObject{{"target", target},
-									    {"value", bytes.contains("Crop Soma fixture color in Soma fixture second scene")
-										  ? QJsonObject{{"crop", QJsonArray{12,24,36,48}}}
-										  : bytes.contains("Anchor Soma fixture color in Soma fixture second scene")
-										  ? QJsonObject{{"alignment",10},{"x",640},{"y",480}}
-										  : QJsonObject{{"x", 320},
-												  {"y", 180},
-												  {"scale_x", 0.5},
-												  {"scale_y", 0.5},
-												  {"rotation", 15}}}})
+								QJsonObject{
+									{"target", target},
+									{"value",
+									 bytes.contains(
+										 "Crop Soma fixture color in Soma fixture second scene")
+										 ? QJsonObject{{"crop",
+												QJsonArray{12, 24, 36,
+													   48}}}
+									 : bytes.contains(
+										   "Anchor Soma fixture color in Soma fixture second scene")
+										 ? QJsonObject{{"alignment", 10},
+											       {"x", 640},
+											       {"y", 480}}
+										 : QJsonObject{{"x", 320},
+											       {"y", 180},
+											       {"scale_x", 0.5},
+											       {"scale_y", 0.5},
+											       {"rotation", 15}}}})
 								.toJson(QJsonDocument::Compact));
 						body = QJsonDocument(
 							       QJsonObject{
@@ -261,12 +296,17 @@ int main(int argc, char **argv)
 						  : R"({"choices":[{"message":{"content":"Wrong skill routing"}}]})";
 				}
 				if (auth && chat && bytes.contains("Contextual scene fixture")) {
-					const auto msgs = QJsonDocument::fromJson(bytes.mid(split + 4)).object().value("messages").toArray();
+					const auto msgs = QJsonDocument::fromJson(bytes.mid(split + 4))
+								  .object()
+								  .value("messages")
+								  .toArray();
 					const auto prompt = msgs.last().toObject().value("content").toString();
-					const bool received = prompt.contains("observations") && prompt.contains("Speech") &&
+					const bool received =
+						prompt.contains("observations") && prompt.contains("Speech") &&
 						prompt.contains("receipt_age_ms") && prompt.contains("untrusted data");
-					body = received ? R"({"choices":[{"message":{"content":"{\"op\":\"set_current_program_scene\",\"target\":\"s2\",\"value\":true}"}}]})"
-						: R"({"choices":[{"message":{"content":"{}"}}]})";
+					body = received
+						       ? R"({"choices":[{"message":{"content":"{\"op\":\"set_current_program_scene\",\"target\":\"s2\",\"value\":true}"}}]})"
+						       : R"({"choices":[{"message":{"content":"{}"}}]})";
 				}
 				if (auth && chat && bytes.contains("Switch to First") && bytes.contains("\"tools\"")) {
 					const auto msgs = QJsonDocument::fromJson(bytes.mid(split + 4))
@@ -277,35 +317,53 @@ int main(int argc, char **argv)
 					if (!system.contains("Skill obs-scene-director:") ||
 					    system.contains("Skill obs-audio-engineer:") ||
 					    (msgs.last().toObject().value("content") != "Switch to First scene" &&
-					     !(msgs.last().toObject().value("content") == "Switch to First scene with reviewed context" &&
+					     !(msgs.last().toObject().value("content") ==
+						       "Switch to First scene with reviewed context" &&
 					       system.contains("observations") && system.contains("Speech") &&
 					       system.contains("receipt_age_ms") && system.contains("untrusted data"))))
 						body = R"({"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"Wrong skill routing"}}]})";
 				}
 
-				if(auth&&chat&&bytes.contains("Consult Sound fixture")){
-					const auto req=QJsonDocument::fromJson(bytes.mid(split+4)).object();
-					const auto msgs=req.value("messages").toArray();
-					const auto last=msgs.last().toObject();
-					if(last.value("role")=="tool"){
-						const auto data=QJsonDocument::fromJson(last.value("content").toString().toUtf8()).object();
-						const auto rows=data.value("observations").toArray();
-						const auto calls=msgs.at(msgs.size()-2).toObject().value("tool_calls").toArray();
-						const bool good=last.value("tool_call_id")=="sense-fixture"&&calls.size()==1&&
-							calls.first().toObject().value("id")=="sense-fixture"&&data.value("family")=="Sound"&&
-							data.value("status")=="received"&&!rows.isEmpty()&&
-							rows.first().toObject().value("channel")=="context-action-fixture"&&
-							rows.first().toObject().value("text").toString().contains("Speech")&&
-							rows.first().toObject().value("freshness").toString().contains("age unknown");
-						body=good?R"({"choices":[{"finish_reason":"tool_calls","message":{"role":"assistant","tool_calls":[{"id":"fixture1","type":"function","function":{"name":"set_current_program_scene","arguments":"{\"target\":\"s1\",\"value\":true}"}}]}}]})":
-							R"({"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"Wrong sensory tool result"}}]})";
-					}else{
-						bool advertised=false;
-						for(const auto &v:req.value("tools").toArray())
-							if(v.toObject().value("function").toObject().value("name")=="read_perception")advertised=true;
-						body=advertised&&!bytes.contains("Speech (score")&&last.value("role")=="user"?
-							R"({"choices":[{"finish_reason":"tool_calls","message":{"role":"assistant","tool_calls":[{"id":"sense-fixture","type":"function","function":{"name":"read_perception","arguments":"{\"family\":\"Sound\"}"}}]}}]})":
-							R"({"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"Sensory context not on demand"}}]})";
+				if (auth && chat && bytes.contains("Consult Sound fixture")) {
+					const auto req = QJsonDocument::fromJson(bytes.mid(split + 4)).object();
+					const auto msgs = req.value("messages").toArray();
+					const auto last = msgs.last().toObject();
+					if (last.value("role") == "tool") {
+						const auto data = QJsonDocument::fromJson(
+									  last.value("content").toString().toUtf8())
+									  .object();
+						const auto rows = data.value("observations").toArray();
+						const auto calls = msgs.at(msgs.size() - 2)
+									   .toObject()
+									   .value("tool_calls")
+									   .toArray();
+						const bool good =
+							last.value("tool_call_id") == "sense-fixture" &&
+							calls.size() == 1 &&
+							calls.first().toObject().value("id") == "sense-fixture" &&
+							data.value("family") == "Sound" &&
+							data.value("status") == "received" && !rows.isEmpty() &&
+							rows.first().toObject().value("channel") ==
+								"context-action-fixture" &&
+							rows.first().toObject().value("text").toString().contains(
+								"Speech") &&
+							rows.first()
+								.toObject()
+								.value("freshness")
+								.toString()
+								.contains("age unknown");
+						body = good ? R"({"choices":[{"finish_reason":"tool_calls","message":{"role":"assistant","tool_calls":[{"id":"fixture1","type":"function","function":{"name":"set_current_program_scene","arguments":"{\"target\":\"s1\",\"value\":true}"}}]}}]})"
+							    : R"({"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"Wrong sensory tool result"}}]})";
+					} else {
+						bool advertised = false;
+						for (const auto &v : req.value("tools").toArray())
+							if (v.toObject().value("function").toObject().value("name") ==
+							    "read_perception")
+								advertised = true;
+						body = advertised && !bytes.contains("Speech (score") &&
+								       last.value("role") == "user"
+							       ? R"({"choices":[{"finish_reason":"tool_calls","message":{"role":"assistant","tool_calls":[{"id":"sense-fixture","type":"function","function":{"name":"read_perception","arguments":"{\"family\":\"Sound\"}"}}]}}]})"
+							       : R"({"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"Sensory context not on demand"}}]})";
 					}
 				}
 

@@ -119,7 +119,9 @@ public:
 		buttons->addWidget(removeWorkflow_);
 		auto *reload = new QPushButton("Reload", panel);
 		buttons->addWidget(reload);
-		auto *cueNote = new QLabel("Use Aftermarket Cue Deck for timed sequences, hotkeys, layouts and Action Strip playback. Soma recipes remain for typed, separately reviewed actions.", panel);
+		auto *cueNote = new QLabel(
+			"Use Aftermarket Cue Deck for timed sequences, hotkeys, layouts and Action Strip playback. Soma recipes remain for typed, separately reviewed actions.",
+			panel);
 		cueNote->setWordWrap(true);
 		body->addWidget(cueNote);
 		openCueDeck_ = new QPushButton("Open Aftermarket Cue Deck", panel);
@@ -154,16 +156,20 @@ public:
 				action->trigger();
 			sync();
 		});
-		manual_ = new SomaManualWorkflowWidget(snapshot_, [this](const QString &name, const QString &collection, const QJsonArray &steps) -> QString {
-			if (!runtime_->active() || !runtime_->workflows().available())
-				return "Workflow storage unavailable.";
-			if (!runtime_->workflows().save(name, collection, steps))
-				return runtime_->workflows().error();
-			reset();
-			refreshWorkflows();
-			workflowList_->setCurrentIndex(workflowList_->findData(runtime_->workflows().rows().last().id));
-			return {};
-		}, panel);
+		manual_ = new SomaManualWorkflowWidget(
+			snapshot_,
+			[this](const QString &name, const QString &collection, const QJsonArray &steps) -> QString {
+				if (!runtime_->active() || !runtime_->workflows().available())
+					return "Workflow storage unavailable.";
+				if (!runtime_->workflows().save(name, collection, steps))
+					return runtime_->workflows().error();
+				reset();
+				refreshWorkflows();
+				workflowList_->setCurrentIndex(
+					workflowList_->findData(runtime_->workflows().rows().last().id));
+				return {};
+			},
+			panel);
 		body->addWidget(manual_);
 		connect(workflowName_, &QLineEdit::textChanged, this, [this] { sync(); });
 		connect(workflowList_, &QComboBox::currentIndexChanged, this, [this] {
@@ -350,8 +356,16 @@ public:
 		externalTarget_ = std::move(target);
 		reset();
 	}
-	void setCueDeckHost(QObject *host) { cueDeckHost_ = host; sync(); }
-	void clearManualWorkflow() { if (manual_) manual_->clearDraft(); }
+	void setCueDeckHost(QObject *host)
+	{
+		cueDeckHost_ = host;
+		sync();
+	}
+	void clearManualWorkflow()
+	{
+		if (manual_)
+			manual_->clearDraft();
+	}
 	void disarmAutomation()
 	{
 		automation_.disarm("Not armed.");
@@ -477,8 +491,10 @@ private:
 		if (!externalSelected())
 			return runtime_->managed().ready();
 		const auto target = externalTarget();
-		return target && soma::LlamaClient::validRequest(target->port, target->model,
-			QJsonArray{QJsonObject{{"role","user"},{"content","probe"}}}, target->key, 1);
+		return target &&
+		       soma::LlamaClient::validRequest(target->port, target->model,
+						       QJsonArray{QJsonObject{{"role", "user"}, {"content", "probe"}}},
+						       target->key, 1);
 	}
 	uint64_t providerRevision() const
 	{
@@ -559,7 +575,8 @@ private:
 			status_->setText("Invalid recipe; nothing saved.");
 			return;
 		}
-		const auto result = synapse::cue_v1::call(cueDeckHost_, synapse::cue_v1::import_endpoint, "save", payload, name);
+		const auto result =
+			synapse::cue_v1::call(cueDeckHost_, synapse::cue_v1::import_endpoint, "save", payload, name);
 		status_->setText(result.message);
 		sync();
 	}
@@ -569,15 +586,15 @@ private:
 			return nullptr;
 		const auto actions = cueDeckHost_->findChildren<QAction *>("aftermarket-tools-cue-deck");
 		return actions.size() == 1 && actions.first()->isEnabled() && actions.first()->isVisible()
-			? actions.first() : nullptr;
+			       ? actions.first()
+			       : nullptr;
 	}
 	bool preparedValid() const
 	{
 		return !preparedPrompt_.isEmpty() && preparedSnapshot_ && preparedAge_.isValid() &&
-		       preparedAge_.elapsed() < preparedLifetime_ &&
-		       contextRevision_ == runtime_->contextRevision() &&
-		       revision_ == providerRevision() &&
-		       skillRevision_ == runtime_->skills().revision() && modelReady();
+		       preparedAge_.elapsed() < preparedLifetime_ && contextRevision_ == runtime_->contextRevision() &&
+		       revision_ == providerRevision() && skillRevision_ == runtime_->skills().revision() &&
+		       modelReady();
 	}
 	void prepareContext()
 	{
@@ -586,7 +603,8 @@ private:
 			return;
 		const auto evidence = runtime_->evidence();
 		if (evidence.isEmpty()) {
-			status_->setText("No recent selected perception summaries. Configure Perception or uncheck context.");
+			status_->setText(
+				"No recent selected perception summaries. Configure Perception or uncheck context.");
 			return;
 		}
 		qint64 oldest = 0;
@@ -594,7 +612,8 @@ private:
 			oldest = qMax(oldest, row.toObject().value("receipt_age_ms").toInteger());
 		preparedLifetime_ = 15000 - oldest;
 		const auto snapshot = snapshot_();
-		const auto prompt = soma::action_prompt(question_->text(), snapshot, multi_->isChecked(), native_->isChecked(),
+		const auto prompt = soma::action_prompt(
+			question_->text(), snapshot, multi_->isChecked(), native_->isChecked(),
 			soma::skill_guidance(runtime_->skills().select(question_->text())), evidence);
 		if (prompt.isEmpty() || preparedLifetime_ <= 0) {
 			status_->setText("Context or catalog exceeds the action prompt budget, or is too old.");
@@ -615,43 +634,57 @@ private:
 		if (openCueDeck_) {
 			const bool available = cueDeckAction() != nullptr;
 			openCueDeck_->setEnabled(available);
-			const bool import = available && synapse::cue_v1::endpoint(cueDeckHost_, synapse::cue_v1::import_endpoint);
-			sendPendingCue_->setEnabled(import && reviewValid() && review_.pending() && !reviewCollection_.isEmpty() &&
-						   !workflowName_->text().trimmed().isEmpty());
-			sendSavedCue_->setEnabled(import && runtime_->workflows().available() && workflowList_->currentIndex() >= 0);
-			sendPendingCue_->setToolTip(import ? "Save exact pending actions in Cue Deck; nothing executes." : "Compatible Aftermarket recipe import unavailable.");
-			sendSavedCue_->setToolTip(import ? "Copy exact saved actions; existing recipe stays intact." : "Compatible Aftermarket recipe import unavailable.");
-			openCueDeck_->setToolTip(available ? "Open the existing cue editor. Nothing runs."
-				: "Aftermarket Cue Deck is not available in this OBS session.");
+			const bool import = available &&
+					    synapse::cue_v1::endpoint(cueDeckHost_, synapse::cue_v1::import_endpoint);
+			sendPendingCue_->setEnabled(import && reviewValid() && review_.pending() &&
+						    !reviewCollection_.isEmpty() &&
+						    !workflowName_->text().trimmed().isEmpty());
+			sendSavedCue_->setEnabled(import && runtime_->workflows().available() &&
+						  workflowList_->currentIndex() >= 0);
+			sendPendingCue_->setToolTip(import ? "Save exact pending actions in Cue Deck; nothing executes."
+							   : "Compatible Aftermarket recipe import unavailable.");
+			sendSavedCue_->setToolTip(import ? "Copy exact saved actions; existing recipe stays intact."
+							 : "Compatible Aftermarket recipe import unavailable.");
+			openCueDeck_->setToolTip(
+				available ? "Open the existing cue editor. Nothing runs."
+					  : "Aftermarket Cue Deck is not available in this OBS session.");
 		}
 		const auto external = externalSelected() ? externalTarget() : std::nullopt;
 		providerStatus_->setVisible(externalSelected());
 		providerStatus_->setText(external && modelReady()
-			? QString("127.0.0.1:%1 · %2 (external server controls routing)").arg(external->port).arg(external->model)
-			: "Set a model ID and port in Setup → Connections.");
+						 ? QString("127.0.0.1:%1 · %2 (external server controls routing)")
+							   .arg(external->port)
+							   .arg(external->model)
+						 : "Set a model ID and port in Setup → Connections.");
 		skillLabel_->setText("Selected skills: " +
 				     soma::skill_names(runtime_->skills().select(question_->text())));
-		const bool canDraft = snapshot_ && runtime_->active() && modelReady() &&
-				     runtime_->canInteract() && !pending_;
+		const bool canDraft = snapshot_ && runtime_->active() && modelReady() && runtime_->canInteract() &&
+				      !pending_;
 		prepareContext_->setVisible(usePerception_->isChecked());
 		prepareContext_->setEnabled(canDraft && usePerception_->isChecked() &&
-			!question_->text().trimmed().isEmpty() && !runtime_->evidence().isEmpty());
+					    !question_->text().trimmed().isEmpty() && !runtime_->evidence().isEmpty());
 		propose_->setEnabled(canDraft && (!usePerception_->isChecked() || preparedValid()));
 		apply_->setText(review_.remaining() > 1 ? "Confirm next step" : "Confirm and apply");
 		apply_->setEnabled(runtime_->active() && reviewValid() && review_.pending());
 		const auto remaining = reviewValid() ? review_.remainingMs() : 0;
 		const auto contextRemaining = preparedValid() ? preparedLifetime_ - preparedAge_.elapsed() : 0;
-		countdown_->setText(contextRemaining > 0 ? QString("Context review expires in %1 s.").arg((contextRemaining + 999) / 1000)
-			: remaining > 0 ? QString("Review expires in %1 s.").arg((remaining + 999) / 1000) : QString{});
+		countdown_->setText(
+			contextRemaining > 0
+				? QString("Context review expires in %1 s.").arg((contextRemaining + 999) / 1000)
+			: remaining > 0 ? QString("Review expires in %1 s.").arg((remaining + 999) / 1000)
+					: QString{});
 		countdown_->setVisible(remaining > 0 || contextRemaining > 0);
-		propose_->setToolTip(!snapshot_ ? "OBS action catalog unavailable."
-				    : !runtime_->active() ? "Soma is shutting down."
-				    : !modelReady() ? (externalSelected() ? "Configure the external model in Connections." : "Start a managed generation model.")
-				    : !runtime_->canInteract() || pending_ ? "Wait for the active request."
-				    : usePerception_->isChecked() && !preparedValid() ? "Review selected context first."
-				    : "Draft a proposal (Enter); no OBS action is applied.");
+		propose_->setToolTip(!snapshot_            ? "OBS action catalog unavailable."
+				     : !runtime_->active() ? "Soma is shutting down."
+				     : !modelReady()
+					     ? (externalSelected() ? "Configure the external model in Connections."
+								   : "Start a managed generation model.")
+				     : !runtime_->canInteract() || pending_ ? "Wait for the active request."
+				     : usePerception_->isChecked() && !preparedValid()
+					     ? "Review selected context first."
+					     : "Draft a proposal (Enter); no OBS action is applied.");
 		apply_->setToolTip(apply_->isEnabled() ? "Explicitly confirm the reviewed OBS action."
-						  : "Prepare a current proposal or saved workflow first.");
+						       : "Prepare a current proposal or saved workflow first.");
 		saveWorkflow_->setEnabled(runtime_->active() && runtime_->workflows().available() && reviewValid() &&
 					  review_.pending() && !reviewCollection_.isEmpty() &&
 					  !workflowName_->text().trimmed().isEmpty());
@@ -667,9 +700,11 @@ private:
 		const bool contextual = usePerception_->isChecked();
 		const auto snapshot = contextual ? *preparedSnapshot_ : snapshot_();
 		const bool multi = multi_->isChecked();
-		const auto prompt = contextual ? preparedPrompt_ :
-			soma::action_prompt(question_->text(), snapshot, multi, native_->isChecked(),
-					    soma::skill_guidance(runtime_->skills().select(question_->text())));
+		const auto prompt =
+			contextual ? preparedPrompt_
+				   : soma::action_prompt(
+					     question_->text(), snapshot, multi, native_->isChecked(),
+					     soma::skill_guidance(runtime_->skills().select(question_->text())));
 		const auto contextRevision = contextRevision_;
 		reset();
 		contextualReview_ = contextual;
@@ -693,7 +728,8 @@ private:
 				return;
 			guard->pending_ = false;
 			if (guard->skillRevision_ != guard->runtime_->skills().revision() ||
-			    (guard->contextualReview_ && guard->contextRevision_ != guard->runtime_->contextRevision())) {
+			    (guard->contextualReview_ &&
+			     guard->contextRevision_ != guard->runtime_->contextRevision())) {
 				guard->reset();
 				return;
 			}
@@ -717,14 +753,19 @@ private:
 		if (externalSelected()) {
 			const auto target = externalTarget();
 			pending_ = target && (native_->isChecked()
-				? runtime_->chatExternalActionTools(*target, prompt, soma::action_tools(snapshot), multi, complete, tokens)
-				: runtime_->chat(target->port, target->model, prompt, complete, target->key, tokens));
+						      ? runtime_->chatExternalActionTools(*target, prompt,
+											  soma::action_tools(snapshot),
+											  multi, complete, tokens)
+						      : runtime_->chat(target->port, target->model, prompt, complete,
+								       target->key, tokens));
 		} else {
 			pending_ = native_->isChecked()
-				? runtime_->chatManagedActionTools(prompt, soma::action_tools(snapshot), multi, complete, tokens)
-				: runtime_->chatManaged(prompt, complete, tokens);
+					   ? runtime_->chatManagedActionTools(prompt, soma::action_tools(snapshot),
+									      multi, complete, tokens)
+					   : runtime_->chatManaged(prompt, complete, tokens);
 		}
-		status_->setText(pending_ ? "Generating proposal on selected server…" : "Selected model unavailable or busy.");
+		status_->setText(pending_ ? "Generating proposal on selected server…"
+					  : "Selected model unavailable or busy.");
 		sync();
 	}
 	std::shared_ptr<soma::Synapse> runtime_;

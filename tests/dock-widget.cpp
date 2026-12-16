@@ -29,43 +29,57 @@ int main(int argc, char **argv)
 	QApplication app(argc, argv);
 	// Opt-in actual loopback provider test: disposable Qt dock/runtime,
 	// synthetic text only, no OBS session, no model start or download.
-	if(argc==4&&QString::fromUtf8(argv[1])=="--external-chat"){
+	if (argc == 4 && QString::fromUtf8(argv[1]) == "--external-chat") {
 		QTemporaryDir dir;
-		if(!dir.isValid())return 1;
-		auto runtime=std::make_shared<soma::Synapse>(SomaPerceptionWidget::Read{},
-			dir.filePath("profiles.json"),dir.filePath("agents.json"));
-		SomaDockWidget dock("Current scene","No scene","Refresh",[]{return QString();},
-			[]{return QString();},{},{},runtime);
-		dock.resize(350,550);dock.show();app.processEvents();
-		auto *tabs=dock.findChild<QTabWidget *>("soma-workspaces");
-		auto *port=dock.findChild<QSpinBox *>("soma-generation-port");
-		auto *model=dock.findChild<QLineEdit *>("soma-generation-model");
-		auto *handoff=dock.findChild<QPushButton *>("soma-server-external");
-		auto *provider=dock.findChild<QComboBox *>("soma-copilot-provider");
-		auto *composer=dock.findChild<QPlainTextEdit *>("soma-copilot-composer");
-		auto *send=dock.findChild<QPushButton *>("soma-copilot-send");
-		if(!tabs||!port||!model||!handoff||!provider||!composer||!send||
-		   !somaSelectView(tabs,"Connections"))return 2;
-		const auto requestedPort=QString::fromUtf8(argv[2]).toUShort();
-		if(!requestedPort)return 3;
-		port->setValue(requestedPort);model->setText(QString::fromUtf8(argv[3]));
-		if(!handoff->isEnabled())return 4;
+		if (!dir.isValid())
+			return 1;
+		auto runtime = std::make_shared<soma::Synapse>(
+			SomaPerceptionWidget::Read{}, dir.filePath("profiles.json"), dir.filePath("agents.json"));
+		SomaDockWidget dock(
+			"Current scene", "No scene", "Refresh", [] { return QString(); }, [] { return QString(); }, {},
+			{}, runtime);
+		dock.resize(350, 550);
+		dock.show();
+		app.processEvents();
+		auto *tabs = dock.findChild<QTabWidget *>("soma-workspaces");
+		auto *port = dock.findChild<QSpinBox *>("soma-generation-port");
+		auto *model = dock.findChild<QLineEdit *>("soma-generation-model");
+		auto *handoff = dock.findChild<QPushButton *>("soma-server-external");
+		auto *provider = dock.findChild<QComboBox *>("soma-copilot-provider");
+		auto *composer = dock.findChild<QPlainTextEdit *>("soma-copilot-composer");
+		auto *send = dock.findChild<QPushButton *>("soma-copilot-send");
+		if (!tabs || !port || !model || !handoff || !provider || !composer || !send ||
+		    !somaSelectView(tabs, "Connections"))
+			return 2;
+		const auto requestedPort = QString::fromUtf8(argv[2]).toUShort();
+		if (!requestedPort)
+			return 3;
+		port->setValue(requestedPort);
+		model->setText(QString::fromUtf8(argv[3]));
+		if (!handoff->isEnabled())
+			return 4;
 		handoff->click();
 		composer->setPlainText("Reply with exactly the single word MARIGOLD, without punctuation.");
-		if(tabs->currentIndex()!=0||provider->currentIndex()!=1||!send->isEnabled()||
-		   runtime->managed().running())return 5;
+		if (tabs->currentIndex() != 0 || provider->currentIndex() != 1 || !send->isEnabled() ||
+		    runtime->managed().running())
+			return 5;
 		send->click();
-		QElapsedTimer elapsed;elapsed.start();
-		while(runtime->chatBusy()&&elapsed.elapsed()<95000){
-			QEventLoop loop;QTimer::singleShot(25,&loop,&QEventLoop::quit);loop.exec();
+		QElapsedTimer elapsed;
+		elapsed.start();
+		while (runtime->chatBusy() && elapsed.elapsed() < 95000) {
+			QEventLoop loop;
+			QTimer::singleShot(25, &loop, &QEventLoop::quit);
+			loop.exec();
 		}
-		const auto labels=dock.findChildren<QLabel *>("soma-copilot-message");
-		const auto answer=labels.size()>=2?labels.last()->text():QString();
-		const bool ok=!runtime->chatBusy()&&answer.trimmed().compare("MARIGOLD",Qt::CaseInsensitive)==0&&
-			!runtime->managed().running();
-		fprintf(stderr,"REAL_COPILOT external=%d model=%s elapsed_ms=%lld reply=%s PASS=%d\n",
-			provider->currentIndex()==1,qPrintable(model->text()),static_cast<long long>(elapsed.elapsed()),qPrintable(answer),ok);
-		return ok?0:6;
+		const auto labels = dock.findChildren<QLabel *>("soma-copilot-message");
+		const auto answer = labels.size() >= 2 ? labels.last()->text() : QString();
+		const bool ok = !runtime->chatBusy() &&
+				answer.trimmed().compare("MARIGOLD", Qt::CaseInsensitive) == 0 &&
+				!runtime->managed().running();
+		fprintf(stderr, "REAL_COPILOT external=%d model=%s elapsed_ms=%lld reply=%s PASS=%d\n",
+			provider->currentIndex() == 1, qPrintable(model->text()),
+			static_cast<long long>(elapsed.elapsed()), qPrintable(answer), ok);
+		return ok ? 0 : 6;
 	}
 
 	{
@@ -83,7 +97,8 @@ int main(int argc, char **argv)
 				"mode":{"type":"string","enum":["fast","slow"]},
 				"nested":{"type":"object"},
 				"union":{"type":["string","null"]}
-			}})").object());
+			}})")
+					 .object());
 		auto *count = fields.findChild<QLineEdit *>("soma-mcp-field-count");
 		auto *countSet = fields.findChild<QCheckBox *>("soma-mcp-include-count");
 		auto *enabled = fields.findChild<QComboBox *>("soma-mcp-field-enabled");
@@ -99,7 +114,8 @@ int main(int argc, char **argv)
 		raw.setPlainText(R"({"nested":{"keep":true},"text":"original"})");
 		countSet->setChecked(true);
 		count->setText("2.5");
-		if (fields.validInput() || QJsonDocument::fromJson(raw.toPlainText().toUtf8()).object().contains("count"))
+		if (fields.validInput() ||
+		    QJsonDocument::fromJson(raw.toPlainText().toUtf8()).object().contains("count"))
 			SOMA_TEST_FAIL(203);
 		count->setText("12");
 		if (!fields.validInput())
@@ -165,9 +181,8 @@ int main(int argc, char **argv)
 	if (label->text() != value || label->textFormat() != Qt::PlainText || !label->wordWrap())
 		SOMA_TEST_FAIL(2);
 	auto *tabs = content->findChild<QTabWidget *>();
-	if (!tabs || tabs->count() != 5 || tabs->tabText(0) != "Chat" ||
-	    tabs->tabText(1) != "Workflows" || tabs->tabText(2) != "Create" ||
-	    tabs->tabText(3) != "Context & Tools" || tabs->tabText(4) != "Setup")
+	if (!tabs || tabs->count() != 5 || tabs->tabText(0) != "Chat" || tabs->tabText(1) != "Workflows" ||
+	    tabs->tabText(2) != "Create" || tabs->tabText(3) != "Context & Tools" || tabs->tabText(4) != "Setup")
 		SOMA_TEST_FAIL(9);
 	// Cold-start navigation stays anchored and offers a direct setup route.
 	auto *setupBanner = content->findChild<QPushButton *>("soma-copilot-banner-setup");
@@ -176,8 +191,7 @@ int main(int argc, char **argv)
 	const auto chatY = tabs->geometry().y();
 	setupBanner->click();
 	app.processEvents();
-	if (tabs->currentIndex() != 4 || somaCurrentView(tabs) != "Models" ||
-	    tabs->geometry().y() != chatY)
+	if (tabs->currentIndex() != 4 || somaCurrentView(tabs) != "Models" || tabs->geometry().y() != chatY)
 		SOMA_TEST_FAIL(302);
 	auto *emptyStart = content->findChild<QPushButton *>("soma-model-start");
 	if (!emptyStart || emptyStart->isEnabled())
@@ -195,9 +209,9 @@ int main(int argc, char **argv)
 	// The perception inventory belongs to its own view, not every workspace.
 	if (perception->isVisible())
 		SOMA_TEST_FAIL(101);
-	const QStringList views{"Copilot", "Assistant", "Generate", "Agents", "Overlay Kit", "Media", "Highlights", "Audio graphs", "Datamosh",
-				"Memory", "Local memory", "Perception", "Evidence", "Inspect", "MCP",
-				"Models", "Connections"};
+	const QStringList views{"Copilot",    "Assistant",    "Generate", "Agents", "Overlay Kit",  "Media",
+				"Highlights", "Audio graphs", "Datamosh", "Memory", "Local memory", "Perception",
+				"Evidence",   "Inspect",      "MCP",      "Models", "Connections"};
 	int count = 0;
 	for (int i = 0; i < tabs->count(); ++i) {
 		auto *stack = tabs->widget(i)->findChild<QStackedWidget *>("soma-workspace-stack");
@@ -206,8 +220,9 @@ int main(int argc, char **argv)
 			SOMA_TEST_FAIL(102);
 		count += stack->count();
 		for (int j = 0; j < stack->count(); ++j) {
-			if (selector->itemText(j)=="Copilot") {
-				if(stack->widget(j)->objectName()!="soma-copilot")return 102;
+			if (selector->itemText(j) == "Copilot") {
+				if (stack->widget(j)->objectName() != "soma-copilot")
+					return 102;
 				continue;
 			}
 			auto *scroll = qobject_cast<QScrollArea *>(stack->widget(j));
@@ -220,8 +235,9 @@ int main(int argc, char **argv)
 	for (const auto &view : views)
 		if (!somaSelectView(tabs, view) || somaCurrentView(tabs) != view)
 			SOMA_TEST_FAIL(102);
-	for (const auto &entry : {std::pair<QString,QString>{"Audio graphs","soma-graph-prerequisite"},
-		{"Datamosh","soma-instrument-prerequisite"},{"Media","soma-creative-prerequisite"}}) {
+	for (const auto &entry : {std::pair<QString, QString>{"Audio graphs", "soma-graph-prerequisite"},
+				  {"Datamosh", "soma-instrument-prerequisite"},
+				  {"Media", "soma-creative-prerequisite"}}) {
 		if (!somaSelectView(tabs, entry.first))
 			SOMA_TEST_FAIL(309);
 		auto *notice = content->findChild<QLabel *>(entry.second);
@@ -273,8 +289,8 @@ int main(int argc, char **argv)
 			app.processEvents(QEventLoop::AllEvents, 20);
 			QThread::msleep(5);
 		}
-		if (requests != 1 || list->count() != 2 || model->text() != "manual-choice" ||
-		    !use->isEnabled() || !status->text().contains("2"))
+		if (requests != 1 || list->count() != 2 || model->text() != "manual-choice" || !use->isEnabled() ||
+		    !status->text().contains("2"))
 			SOMA_TEST_FAIL(221);
 		list->setCurrentIndex(1);
 		use->click();
@@ -289,8 +305,8 @@ int main(int argc, char **argv)
 		handoff->click();
 		chatComposer->setPlainText("Retain draft");
 		app.processEvents();
-		if (tabs->currentIndex() != 0 || chatProvider->currentIndex() != 1 ||
-		    !chatSend->isEnabled() || requests != 1)
+		if (tabs->currentIndex() != 0 || chatProvider->currentIndex() != 1 || !chatSend->isEnabled() ||
+		    requests != 1)
 			SOMA_TEST_FAIL(305);
 		chatProvider->setCurrentIndex(0);
 		if (chatComposer->toPlainText() != "Retain draft")
@@ -345,7 +361,9 @@ int main(int argc, char **argv)
 					expected.insert(key, spin->maximum());
 				} else {
 					auto *combo = qobject_cast<QComboBox *>(field);
-					if (!combo || combo->count() != (kind == "toggle" ? 3 : def.value("choices").toArray().size() + 1))
+					if (!combo ||
+					    combo->count() !=
+						    (kind == "toggle" ? 3 : def.value("choices").toArray().size() + 1))
 						SOMA_TEST_FAIL(200);
 					combo->setCurrentIndex(combo->count() - 1);
 					expected.insert(key, QJsonValue::fromVariant(combo->currentData()));
@@ -384,8 +402,9 @@ int main(int argc, char **argv)
 	}
 	somaSelectView(tabs, "Perception");
 	app.processEvents();
-	auto *perceptionTabs=content->findChild<QTabWidget *>("soma-perception-views");
-	if(!perceptionTabs || perceptionTabs->count()!=2 || perceptionTabs->tabText(1)!="Visual")return 250;
+	auto *perceptionTabs = content->findChild<QTabWidget *>("soma-perception-views");
+	if (!perceptionTabs || perceptionTabs->count() != 2 || perceptionTabs->tabText(1) != "Visual")
+		return 250;
 	if (!perception->isVisible())
 		SOMA_TEST_FAIL(103);
 	somaSelectView(tabs, "Generate");
@@ -492,13 +511,19 @@ int main(int argc, char **argv)
 	auto *memoryInput = content->findChild<QPlainTextEdit *>("soma-memory-input");
 	if (!memoryKey || !memoryCollection || !memoryInput)
 		SOMA_TEST_FAIL(311);
-	memoryKey->setText("fixture-key"); memoryCollection->setText("fixture");
-	if (memorySearch->isEnabled()) return 312;
+	memoryKey->setText("fixture-key");
+	memoryCollection->setText("fixture");
+	if (memorySearch->isEnabled())
+		return 312;
 	memoryInput->setPlainText("query");
-	if (!memorySearch->isEnabled()) return 313;
+	if (!memorySearch->isEnabled())
+		return 313;
 	memoryCollection->setText("invalid collection");
-	if (memorySearch->isEnabled()) return 314;
-	memoryKey->clear(); memoryCollection->clear(); memoryInput->clear();
+	if (memorySearch->isEnabled())
+		return 314;
+	memoryKey->clear();
+	memoryCollection->clear();
+	memoryInput->clear();
 	somaSelectView(tabs, "Perception");
 	auto *sound = content->findChild<QComboBox *>("soma-sound-channel");
 	auto *start = content->findChild<QPushButton *>("soma-perception-start");
@@ -536,8 +561,7 @@ int main(int argc, char **argv)
 	auto *summary = content->findChild<QPlainTextEdit *>("soma-generation-context-summary");
 	auto *exactToggle = content->findChild<QToolButton *>("soma-generation-exact-toggle");
 	if (!summary || !exactToggle || !summary->isVisible() || promptPreview->isVisible() ||
-	    !summary->toPlainText().contains("What did I say?") ||
-	    !summary->toPlainText().contains("<b>spoken</b>") ||
+	    !summary->toPlainText().contains("What did I say?") || !summary->toPlainText().contains("<b>spoken</b>") ||
 	    !summary->toPlainText().contains("Sound"))
 		SOMA_TEST_FAIL(209);
 	exactToggle->setChecked(true);
@@ -624,14 +648,16 @@ int main(int argc, char **argv)
 		route.setObjectName("aftermarket-tools-cue-deck");
 		int opens = 0;
 		QObject::connect(&route, &QAction::triggered, &route, [&] { ++opens; });
-		QTimer::singleShot(300, &loop, &QEventLoop::quit); loop.exec();
+		QTimer::singleShot(300, &loop, &QEventLoop::quit);
+		loop.exec();
 		if (!cue->isEnabled())
 			SOMA_TEST_FAIL(246);
 		cue->click();
 		if (opens != 1 || runtime->managed().running() || program != "scene1")
 			SOMA_TEST_FAIL(247);
 		route.setEnabled(false);
-		QTimer::singleShot(300, &loop, &QEventLoop::quit); loop.exec();
+		QTimer::singleShot(300, &loop, &QEventLoop::quit);
+		loop.exec();
 		if (cue->isEnabled())
 			SOMA_TEST_FAIL(248);
 	}
@@ -683,8 +709,8 @@ int main(int argc, char **argv)
 	auto *quickStart = second->findChild<QPushButton *>("soma-quick-start");
 	auto *quickStop = second->findChild<QPushButton *>("soma-quick-stop");
 	auto *quickStatus = second->findChild<QLabel *>("soma-quick-status");
-	if (!quickProfile || !quickStart || !quickStop || !quickStatus ||
-	    quickStart->isEnabled() || quickStop->isEnabled())
+	if (!quickProfile || !quickStart || !quickStop || !quickStatus || quickStart->isEnabled() ||
+	    quickStop->isEnabled())
 		SOMA_TEST_FAIL(175);
 	if (!runtime->profiles().save("Fixture generation", {fixture, modelFile.fileName(), 0, 2048, 2, true}) ||
 	    !runtime->profiles().save("Hidden embedding", {fixture, modelFile.fileName(), 0, 2048, 2, false, true}))
@@ -696,8 +722,10 @@ int main(int argc, char **argv)
 	if (!quickStart->isEnabled() || runtime->managed().running())
 		SOMA_TEST_FAIL(178);
 	quickStart->click();
-	if (!waitFor([&] { return runtime->managed().ready() && quickStop->isEnabled() &&
-				 quickStatus->text().contains("ready", Qt::CaseInsensitive); }) ||
+	if (!waitFor([&] {
+		    return runtime->managed().ready() && quickStop->isEnabled() &&
+			   quickStatus->text().contains("ready", Qt::CaseInsensitive);
+	    }) ||
 	    quickStart->isEnabled() || quickProfile->isEnabled() || runtime->embeddingModel().running())
 		SOMA_TEST_FAIL(179);
 	if (runtime->profiles().lastUsed(false) != "Fixture generation")
@@ -791,8 +819,9 @@ int main(int argc, char **argv)
 	if (!waitFor([&] { return !runtime->evidence().isEmpty(); }))
 		SOMA_TEST_FAIL(68);
 	musicEvents->setChecked(true);
-	if (!musicEvents->isChecked() || !waitFor([&]{return musicStatus->text().contains("Waiting");}) ||
-	    !suggestion->toPlainText().isEmpty()) return 240;
+	if (!musicEvents->isChecked() || !waitFor([&] { return musicStatus->text().contains("Waiting"); }) ||
+	    !suggestion->toPlainText().isEmpty())
+		return 240;
 	sensorEvents->setChecked(true);
 	soundClass = "Music (score 0.9)";
 	QTimer::singleShot(1400, &loop, &QEventLoop::quit);
@@ -913,7 +942,9 @@ int main(int argc, char **argv)
 	if (!runtime->managedPeer())
 		SOMA_TEST_FAIL(30);
 	quickStop->click();
-	if (!waitFor([&] { return !runtime->managed().running() && !generate2->isEnabled() && !quickStop->isEnabled(); }) ||
+	if (!waitFor([&] {
+		    return !runtime->managed().running() && !generate2->isEnabled() && !quickStop->isEnabled();
+	    }) ||
 	    runtime->peer().enabled() || !runtime->submitPeer("hello").isEmpty())
 		SOMA_TEST_FAIL(31);
 	// External proposals use the existing Connections fields, independently
@@ -932,22 +963,26 @@ int main(int argc, char **argv)
 		bool wire = true;
 		QObject::connect(&server, &QTcpServer::newConnection, &server, [&] {
 			auto *socket = server.nextPendingConnection();
-			QObject::connect(socket, &QTcpSocket::readyRead, socket, [&,socket] {
+			QObject::connect(socket, &QTcpSocket::readyRead, socket, [&, socket] {
 				auto bytes = socket->property("request").toByteArray() + socket->readAll();
-				socket->setProperty("request",bytes);
+				socket->setProperty("request", bytes);
 				const auto split = bytes.indexOf("\r\n\r\n");
-				if (split < 0) return;
-				const auto doc = QJsonDocument::fromJson(bytes.mid(split+4));
-				if (!doc.isObject()) return;
+				if (split < 0)
+					return;
+				const auto doc = QJsonDocument::fromJson(bytes.mid(split + 4));
+				if (!doc.isObject())
+					return;
 				++requests;
 				const auto obj = doc.object();
 				wire = wire && bytes.startsWith("POST /v1/chat/completions ") &&
-					!bytes.toLower().contains("authorization:") && obj.value("model") == "fixture-external" && obj.value("max_tokens")==1536;
+				       !bytes.toLower().contains("authorization:") &&
+				       obj.value("model") == "fixture-external" && obj.value("max_tokens") == 1536;
 				const bool tools = obj.value("tools").isArray();
-				const QByteArray body = tools ?
-					R"({"choices":[{"finish_reason":"tool_calls","message":{"role":"assistant","tool_calls":[{"id":"fixture-call","type":"function","function":{"name":"set_current_program_scene","arguments":"{\"target\":\"s2\",\"value\":true}"}}]}}]})" :
-					R"({"choices":[{"message":{"content":"{\"op\":\"set_current_program_scene\",\"target\":\"s2\",\"value\":true}"}}]})";
-				socket->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: " +
+				const QByteArray body =
+					tools ? R"({"choices":[{"finish_reason":"tool_calls","message":{"role":"assistant","tool_calls":[{"id":"fixture-call","type":"function","function":{"name":"set_current_program_scene","arguments":"{\"target\":\"s2\",\"value\":true}"}}]}}]})"
+					      : R"({"choices":[{"message":{"content":"{\"op\":\"set_current_program_scene\",\"target\":\"s2\",\"value\":true}"}}]})";
+				socket->write(
+					"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: " +
 					QByteArray::number(body.size()) + "\r\n\r\n" + body);
 				socket->disconnectFromHost();
 			});
@@ -957,24 +992,25 @@ int main(int argc, char **argv)
 		key->clear();
 		provider->setCurrentIndex(1);
 		actionQuestion->setText("Switch to Second scene");
-		if (!waitFor([&]{return propose->isEnabled();}) || runtime->managed().running() || runtime->peer().enabled())
+		if (!waitFor([&] { return propose->isEnabled(); }) || runtime->managed().running() ||
+		    runtime->peer().enabled())
 			SOMA_TEST_FAIL(259);
 		propose->click();
-		if (!waitFor([&]{return applyAction->isEnabled();}) || requests!=1 || !wire || program!="scene1")
+		if (!waitFor([&] { return applyAction->isEnabled(); }) || requests != 1 || !wire || program != "scene1")
 			SOMA_TEST_FAIL(260);
 		id->setText("changed-model");
 		applyAction->click();
-		if (program!="scene1" || applyAction->isEnabled())
+		if (program != "scene1" || applyAction->isEnabled())
 			SOMA_TEST_FAIL(261);
 		id->setText("fixture-external");
 		native->setChecked(true);
 		propose->click();
-		if (!waitFor([&]{return applyAction->isEnabled();}) || requests!=2 || !wire || program!="scene1")
+		if (!waitFor([&] { return applyAction->isEnabled(); }) || requests != 2 || !wire || program != "scene1")
 			SOMA_TEST_FAIL(262);
 		applyAction->click();
-		if (program!="scene2" || actionStatus->text()!="verified" || runtime->managed().running())
+		if (program != "scene2" || actionStatus->text() != "verified" || runtime->managed().running())
 			SOMA_TEST_FAIL(263);
-		program="scene1";
+		program = "scene1";
 		native->setChecked(false);
 		provider->setCurrentIndex(0);
 		if (propose->isEnabled() || runtime->peer().enabled())
@@ -1018,8 +1054,8 @@ int main(int argc, char **argv)
 			SOMA_TEST_FAIL(241);
 		name->setText("Manual scene cue");
 		saveManual->click();
-		if (runtime->workflows().rows().size() != 2 || program != "scene1" ||
-		    runtime->managed().running() || steps->count() != 0)
+		if (runtime->workflows().rows().size() != 2 || program != "scene1" || runtime->managed().running() ||
+		    steps->count() != 0)
 			SOMA_TEST_FAIL(242);
 		program = "scene2";
 		workflowPrepare->click();
@@ -1081,7 +1117,7 @@ int main(int argc, char **argv)
 	if (somaCurrentView(memoryTabs) != "Models" || role->currentIndex() != 1)
 		SOMA_TEST_FAIL(234);
 	somaSelectView(memoryTabs, "Local memory");
-	if (!waitFor([&]{return embeddingProfile->findText("Fixture embeddings") > 0;}))
+	if (!waitFor([&] { return embeddingProfile->findText("Fixture embeddings") > 0; }))
 		SOMA_TEST_FAIL(235);
 	embeddingProfile->setCurrentIndex(embeddingProfile->findText("Fixture embeddings"));
 	if (!embeddingStart->isEnabled() || embeddingStop->isEnabled() || initialBind->isEnabled() ||

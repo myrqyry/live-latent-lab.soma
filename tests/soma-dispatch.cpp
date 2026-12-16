@@ -27,8 +27,8 @@ static int profileLocal(const QStringList &args)
 	bool layersOk = false, contextOk = false, threadsOk = false;
 	const int layers = args[4].toInt(&layersOk), context = args[5].toInt(&contextOk),
 		  threads = args[6].toInt(&threadsOk);
-	if (!layersOk || !contextOk || !threadsOk || layers < 0 || layers > 999 ||
-	    context < 512 || context > 32768 || threads < 1 || threads > 64) {
+	if (!layersOk || !contextOk || !threadsOk || layers < 0 || layers > 999 || context < 512 || context > 32768 ||
+	    threads < 1 || threads > 64) {
 		fprintf(stderr, "Invalid resource settings.\n");
 		return 2;
 	}
@@ -53,11 +53,16 @@ static int profileLocal(const QStringList &args)
 	for (const auto &prompt : prompts) {
 		bool done = false;
 		QString response, error;
-		if (!runtime.chatManaged(prompt, [&](QString t, QString e) {
-			    response = t; error = e; done = true;
-		    }, 64) ||
-		    !waitFor([&] { return done || !runtime.managed().running(); }, 95000) ||
-		    !done || response.trimmed().isEmpty() || !error.isEmpty()) {
+		if (!runtime.chatManaged(
+			    prompt,
+			    [&](QString t, QString e) {
+				    response = t;
+				    error = e;
+				    done = true;
+			    },
+			    64) ||
+		    !waitFor([&] { return done || !runtime.managed().running(); }, 95000) || !done ||
+		    response.trimmed().isEmpty() || !error.isEmpty()) {
 			fprintf(stderr, "Profile request failed: %s\n", qPrintable(error));
 			return 4;
 		}
@@ -79,10 +84,16 @@ static int profileLocal(const QStringList &args)
 	const auto gpuReceipt = gpu.receipt();
 	runtime.shutdown();
 	CHECK(!runtime.lastManagedCost());
-	QJsonObject receipt{{"schema", 1}, {"model", QFileInfo(args[3]).fileName()},
-		{"runtime", QFileInfo(args[2]).fileName()}, {"requested_gpu_layers", layers},
-		{"context", context}, {"threads", threads}, {"max_output_tokens", 64},
-		{"startup_ms", double(startupMs)}, {"samples", samples}, {"gpu_compute_memory", gpuReceipt}};
+	QJsonObject receipt{{"schema", 1},
+			    {"model", QFileInfo(args[3]).fileName()},
+			    {"runtime", QFileInfo(args[2]).fileName()},
+			    {"requested_gpu_layers", layers},
+			    {"context", context},
+			    {"threads", threads},
+			    {"max_output_tokens", 64},
+			    {"startup_ms", double(startupMs)},
+			    {"samples", samples},
+			    {"gpu_compute_memory", gpuReceipt}};
 	if (!binding.isEmpty() && binding == soma::costBinding(config, soma::readGpuCapacity()))
 		receipt["admission_binding"] = binding;
 	puts(QJsonDocument(receipt).toJson(QJsonDocument::Compact).constData());
@@ -103,14 +114,18 @@ int main(int argc, char **argv)
 #endif
 		QTemporaryFile weights;
 		CHECK(budgetDir.isValid() && weights.open() && weights.write("GGUF") == 4 && weights.flush());
-		const soma::ManagedModel::Config config{QString::fromUtf8(argv[1]), weights.fileName(), 99, 1024, 2, true};
+		const soma::ManagedModel::Config config{
+			QString::fromUtf8(argv[1]), weights.fileName(), 99, 1024, 2, true};
 		const soma::GpuCapacity capacity{"GPU-fixture", "fixture-driver", 8192, 1000};
 		auto binding = soma::costBinding(config, capacity);
 		CHECK(!binding.isEmpty());
 		QFile receipt(budgetDir.filePath("model-cost-profile.json"));
 		CHECK(receipt.open(QIODevice::WriteOnly));
-		CHECK(receipt.write(QJsonDocument(QJsonObject{{"admission_binding", binding},
-			{"gpu_compute_memory", QJsonObject{{"sampled_peak_mib", 1728}, {"observed_queries", 10}}}}).toJson()) > 0);
+		CHECK(receipt.write(
+			      QJsonDocument(QJsonObject{{"admission_binding", binding},
+							{"gpu_compute_memory", QJsonObject{{"sampled_peak_mib", 1728},
+											   {"observed_queries", 10}}}})
+				      .toJson()) > 0);
 		receipt.close();
 		CHECK(soma::calibratedMemoryGate(receipt.fileName(), config, capacity).denied);
 		auto more = capacity;
@@ -131,7 +146,8 @@ int main(int argc, char **argv)
 		more.uuid = "GPU-other";
 		CHECK(!soma::calibratedMemoryGate(receipt.fileName(), config, more).matched);
 		CHECK(!soma::calibratedMemoryGate(receipt.fileName(), config, {}).matched);
-		soma::Synapse gated({}, budgetDir.filePath("model-profiles.json"), {}, {}, [capacity]{return capacity;});
+		soma::Synapse gated({}, budgetDir.filePath("model-profiles.json"), {}, {},
+				    [capacity] { return capacity; });
 		CHECK(!gated.startManaged(config) && !gated.managed().running());
 		CHECK(gated.modelAdmissionStatus().contains("1728"));
 		CHECK(gated.hasCostProfile());
@@ -152,14 +168,18 @@ int main(int argc, char **argv)
 			if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
 				return false;
 			const bool ok = file.write(QJsonDocument(QJsonObject{{"admission_binding", binding},
-				{"gpu_compute_memory", QJsonObject{{"sampled_peak_mib", peak}, {"observed_queries", 10}}}}).toJson()) > 0;
+									     {"gpu_compute_memory",
+									      QJsonObject{{"sampled_peak_mib", peak},
+											  {"observed_queries", 10}}}})
+							   .toJson()) > 0;
 			file.close();
 			return ok;
 		};
 		CHECK(writeReceipt(second, soma::costBinding(other, capacity), 2100));
 		CHECK(gated.importCostProfile(second.fileName(), other).isEmpty());
 		CHECK(gated.costProfileCount() == 2);
-		soma::Synapse reopened({}, budgetDir.filePath("model-profiles.json"), {}, {}, [capacity]{return capacity;});
+		soma::Synapse reopened({}, budgetDir.filePath("model-profiles.json"), {}, {},
+				       [capacity] { return capacity; });
 		CHECK(reopened.costProfileCount() == 2);
 		CHECK(!reopened.startManaged(config) && reopened.modelAdmissionStatus().contains("1728"));
 		CHECK(!reopened.startManaged(other) && reopened.modelAdmissionStatus().contains("2100"));
@@ -193,10 +213,10 @@ int main(int argc, char **argv)
 		// Alternatives must be measured, fit now, and preserve model/runtime.
 		auto live = capacity;
 		live.freeMiB = 2400;
-		soma::Synapse adaptive({}, budgetDir.filePath("model-profiles.json"), {}, {}, [&live]{return live;});
+		soma::Synapse adaptive({}, budgetDir.filePath("model-profiles.json"), {}, {}, [&live] { return live; });
 		const auto add = [&](soma::ManagedModel::Config c, int peak) {
 			return writeReceipt(second, soma::costBinding(c, live), peak) &&
-				adaptive.importCostProfile(second.fileName(), c).isEmpty();
+			       adaptive.importCostProfile(second.fileName(), c).isEmpty();
 		};
 		CHECK(add(config, 1850));
 		auto reduced = config;
@@ -252,7 +272,8 @@ int main(int argc, char **argv)
 	      !unknown.decodeTokensPerSecond);
 	const auto invalid = soma::LlamaClient::measure(
 		QJsonObject{{"usage", QJsonObject{{"prompt_tokens", -1}, {"completion_tokens", 3.5}}},
-			    {"timings", QJsonObject{{"predicted_per_second", -1}}}}, 17);
+			    {"timings", QJsonObject{{"predicted_per_second", -1}}}},
+		17);
 	CHECK(!invalid.promptTokens && !invalid.completionTokens && !invalid.decodeTokensPerSecond);
 	CHECK(!soma::Synapse::renderBudgetPressed(0, 60, 1));
 	CHECK(!soma::Synapse::renderBudgetPressed(16000000, 0, 1));
@@ -309,8 +330,8 @@ int main(int argc, char **argv)
 	CHECK(waitFor([&] { return completed == 1; }));
 	CHECK(!runtime.chatBusy());
 	const auto measured = runtime.lastManagedCost();
-	CHECK(measured && measured->promptTokens == 24 && measured->completionTokens == 8 &&
-	      measured->elapsedMs >= 0 && measured->decodeTokensPerSecond == 20.0);
+	CHECK(measured && measured->promptTokens == 24 && measured->completionTokens == 8 && measured->elapsedMs >= 0 &&
+	      measured->decodeTokensPerSecond == 20.0);
 	CHECK(runtime.managedCostStatus().contains("20.0"));
 	// Render pressure defers only automatic work, even for CPU inference.
 	renderPressure = true;

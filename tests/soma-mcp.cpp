@@ -20,18 +20,22 @@ int main(int argc, char **argv)
 {
 	QCoreApplication app(argc, argv);
 	soma::McpClient client;
-	const QJsonObject mixed{{"content", QJsonArray{
-		QJsonObject{{"type","text"},{"text","<b>literal</b>"}},
-		QJsonObject{{"type","resource"},{"resource",QJsonObject{{"uri","https://example.com"}}}}}},
-		{"structuredContent",QJsonObject{{"count",2}}}};
+	const QJsonObject mixed{{"content",
+				 QJsonArray{QJsonObject{{"type", "text"}, {"text", "<b>literal</b>"}},
+					    QJsonObject{{"type", "resource"},
+							{"resource", QJsonObject{{"uri", "https://example.com"}}}}}},
+				{"structuredContent", QJsonObject{{"count", 2}}}};
 	const auto readable = soma::mcp_readable_result(mixed);
 	if (!readable.startsWith("<b>literal</b>") || !readable.contains("Non-text content") ||
 	    !readable.contains("\"count\": 2") || readable.contains("https://example.com"))
 		return 9;
 	const QJsonArray catalog{
-		QJsonObject{{"name","status"},{"inputSchema",QJsonObject{{"type","object"}}}},
-		QJsonObject{{"name","echo"},{"description","Echo a message"},{"inputSchema",QJsonObject{{"type","object"},{"properties",QJsonObject{{"text",QJsonObject{{"type","string"}}}}}}}}
-	};
+		QJsonObject{{"name", "status"}, {"inputSchema", QJsonObject{{"type", "object"}}}},
+		QJsonObject{{"name", "echo"},
+			    {"description", "Echo a message"},
+			    {"inputSchema",
+			     QJsonObject{{"type", "object"},
+					 {"properties", QJsonObject{{"text", QJsonObject{{"type", "string"}}}}}}}}};
 	const auto prompt = soma::mcp_selection_prompt("Echo hello", catalog);
 	if (prompt.isEmpty() || !prompt.contains("untrusted data") || !prompt.contains("status") ||
 	    !prompt.contains("Echo hello") || !prompt.contains("inputSchema"))
@@ -43,11 +47,13 @@ int main(int argc, char **argv)
 	if (!none || !none->tool.isEmpty())
 		return 72;
 	for (auto bad : {R"({"tool":"invented","arguments":{}})", R"({"tool":"echo","arguments":[]})",
-			 R"({"tool":null,"arguments":{"text":"hello"}})", R"({"tool":"echo","arguments":{},"execute":true})",
-			 R"({"tool":"echo"})", "not JSON"})
+			 R"({"tool":null,"arguments":{"text":"hello"}})",
+			 R"({"tool":"echo","arguments":{},"execute":true})", R"({"tool":"echo"})", "not JSON"})
 		if (soma::mcp_selection_result(QString::fromUtf8(bad), catalog))
 			return 73;
-	if (!soma::mcp_selection_prompt("question", QJsonArray{QJsonObject{{"name","large"},{"description",QString(14000,'x')}}}).isEmpty() ||
+	if (!soma::mcp_selection_prompt(
+		     "question", QJsonArray{QJsonObject{{"name", "large"}, {"description", QString(14000, 'x')}}})
+		     .isEmpty() ||
 	    !soma::mcp_selection_prompt(" ", catalog).isEmpty() ||
 	    !soma::mcp_selection_prompt("question", {}).isEmpty())
 		return 74;

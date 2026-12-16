@@ -33,7 +33,8 @@ public:
 		l->addWidget(endpoint_);
 		recent_ = new QComboBox(this);
 		recent_->setObjectName("soma-mcp-recent");
-		recent_->setToolTip("Recently connected loopback endpoints in this dock session; selecting one does not connect.");
+		recent_->setToolTip(
+			"Recently connected loopback endpoints in this dock session; selecting one does not connect.");
 		recent_->addItem("Recent endpoints (this session)");
 		l->addWidget(recent_);
 		connect(recent_, &QComboBox::activated, this, [this](int index) {
@@ -82,7 +83,10 @@ public:
 		args_->setMaximumHeight(140);
 		fields_ = new SomaMcpFields(args_, this);
 		l->addWidget(fields_);
-		fields_->onChanged = [this] { retireDraft(); sync(); };
+		fields_->onChanged = [this] {
+			retireDraft();
+			sync();
+		};
 		auto *advanced = new QToolButton(this);
 		advanced->setObjectName("soma-mcp-advanced");
 		advanced->setText("Advanced arguments JSON");
@@ -126,7 +130,8 @@ public:
 			if (runtime_->active()) {
 				retireDraft();
 				if (client_.connectTo(endpoint_->text()))
-					connectingEndpoint_ = soma::mcp_endpoint(endpoint_->text()).toString(QUrl::FullyEncoded);
+					connectingEndpoint_ =
+						soma::mcp_endpoint(endpoint_->text()).toString(QUrl::FullyEncoded);
 				sync();
 			}
 		});
@@ -173,7 +178,10 @@ public:
 				 lastClientStatus_ != client_.status())
 				sync();
 		});
-		provider_->onChanged = [this] { retireDraft(); sync(); };
+		provider_->onChanged = [this] {
+			retireDraft();
+			sync();
+		};
 		t->start(200);
 		sync();
 	}
@@ -219,7 +227,8 @@ private:
 	{
 		const auto tool = selected();
 		schema_->setPlainText(QString::fromUtf8(QJsonDocument(tool).toJson(QJsonDocument::Indented)));
-		description_->setText(tool.isEmpty() ? "Select a tool." : tool.value("description").toString().left(2048));
+		description_->setText(tool.isEmpty() ? "Select a tool."
+						     : tool.value("description").toString().left(2048));
 		fields_->setSchema(tool.value("inputSchema").toObject());
 	}
 	void sync()
@@ -273,28 +282,32 @@ private:
 		tools_->setEnabled(idle && client_.ready());
 		args_->setEnabled(idle && client_.ready());
 		fields_->setEnabled(idle && client_.ready());
-		call_->setEnabled(idle && client_.ready() && !selected().isEmpty() && arguments().has_value() && fields_->validInput());
+		call_->setEnabled(idle && client_.ready() && !selected().isEmpty() && arguments().has_value() &&
+				  fields_->validInput());
 		draft_->setEnabled(idle && client_.ready() && !selected().isEmpty() && provider_->ready() &&
 				   runtime_->canInteract() && !question_->text().trimmed().isEmpty());
-		selectDraft_->setEnabled(idle && client_.ready() && !client_.tools().isEmpty() &&
-			provider_->ready() && runtime_->canInteract() && !question_->text().trimmed().isEmpty());
-		selectDraft_->setToolTip("Select one matching tool from the connected catalog and draft arguments locally; nothing is invoked.");
-		connect_->setToolTip(!idle ? "Wait for the current local request."
+		selectDraft_->setEnabled(idle && client_.ready() && !client_.tools().isEmpty() && provider_->ready() &&
+					 runtime_->canInteract() && !question_->text().trimmed().isEmpty());
+		selectDraft_->setToolTip(
+			"Select one matching tool from the connected catalog and draft arguments locally; nothing is invoked.");
+		connect_->setToolTip(!idle             ? "Wait for the current local request."
 				     : client_.ready() ? "Disconnect the current endpoint first."
-				     : soma::mcp_endpoint(endpoint_->text()).isEmpty() ? "Enter a valid loopback MCP URL."
-				     : "Connect to the local endpoint (Enter).");
-		draft_->setToolTip(!idle ? "Wait for the current local request."
-				   : !client_.ready() ? "Connect to the local MCP endpoint."
-				   : selected().isEmpty() ? "Select a tool."
-				   : !provider_->ready() ? provider_->unavailable()
+				     : soma::mcp_endpoint(endpoint_->text()).isEmpty()
+					     ? "Enter a valid loopback MCP URL."
+					     : "Connect to the local endpoint (Enter).");
+		draft_->setToolTip(!idle                      ? "Wait for the current local request."
+				   : !client_.ready()         ? "Connect to the local MCP endpoint."
+				   : selected().isEmpty()     ? "Select a tool."
+				   : !provider_->ready()      ? provider_->unavailable()
 				   : !runtime_->canInteract() ? "Wait for the model."
-				   : question_->text().trimmed().isEmpty() ? "Describe the arguments."
-				   : "Draft arguments (Enter); no tool is invoked.");
-		call_->setToolTip(!idle || !client_.ready() ? "Connect to an idle MCP endpoint."
-				  : selected().isEmpty() ? "Select a tool."
-				  : !fields_->validInput() ? "Finish the current field edit first."
+				   : question_->text().trimmed().isEmpty()
+					   ? "Describe the arguments."
+					   : "Draft arguments (Enter); no tool is invoked.");
+		call_->setToolTip(!idle || !client_.ready()  ? "Connect to an idle MCP endpoint."
+				  : selected().isEmpty()     ? "Select a tool."
+				  : !fields_->validInput()   ? "Finish the current field edit first."
 				  : !arguments().has_value() ? "Arguments must be a valid JSON object."
-				  : "Review the exact arguments before calling the tool.");
+							     : "Review the exact arguments before calling the tool.");
 		lastClientStatus_ = client_.status();
 		status_->setText(draftStatus_.isEmpty() ? lastClientStatus_ : draftStatus_);
 		if (result_->toPlainText() != client_.readableResult())
@@ -309,39 +322,49 @@ private:
 		const auto catalog = client_.tools();
 		const auto prompt = soma::mcp_selection_prompt(question_->text(), catalog);
 		if (prompt.isEmpty()) {
-			draftStatus_ = "Catalog or request exceeds selection budget. Select a tool manually to draft its arguments.";
+			draftStatus_ =
+				"Catalog or request exceeds selection budget. Select a tool manually to draft its arguments.";
 			sync();
 			return;
 		}
 		const auto request = ++epoch_, revision = client_.revision();
 		const auto model = provider_->stamp();
 		QPointer<SomaMcpWidget> guard(this);
-		const bool ok = provider_->submit(prompt, [guard, request, revision, model, catalog](QString text, QString error) {
-			if (!guard || guard->epoch_ != request || guard->client_.revision() != revision ||
-			    guard->provider_->stamp() != model)
-				return;
-			const auto result = error.isEmpty() ? soma::mcp_selection_result(text, catalog) : std::nullopt;
-			if (!result || result->tool.isEmpty()) {
-				guard->draftStatus_ = !error.isEmpty() ? "Local tool selection failed: " + error
-					: !result ? "Invalid tool draft; selection and arguments unchanged."
-					: "No matching tool or more information needed; selection and arguments unchanged.";
+		const bool ok = provider_->submit(
+			prompt,
+			[guard, request, revision, model, catalog](QString text, QString error) {
+				if (!guard || guard->epoch_ != request || guard->client_.revision() != revision ||
+				    guard->provider_->stamp() != model)
+					return;
+				const auto result = error.isEmpty() ? soma::mcp_selection_result(text, catalog)
+								    : std::nullopt;
+				if (!result || result->tool.isEmpty()) {
+					guard->draftStatus_ =
+						!error.isEmpty() ? "Local tool selection failed: " + error
+						: !result
+							? "Invalid tool draft; selection and arguments unchanged."
+							: "No matching tool or more information needed; selection and arguments unchanged.";
+					guard->sync();
+					return;
+				}
+				int index = -1;
+				for (int i = 0; i < guard->tools_->count(); ++i)
+					if (guard->tools_->itemData(i).toJsonObject() == result->tool)
+						index = i;
+				if (index < 0)
+					return;
+				// Selecting updates the exact definition and rebuilds the existing
+				// scalar fields; the JSON remains the authoritative argument draft.
+				guard->tools_->setCurrentIndex(index);
+				guard->args_->setPlainText(QString::fromUtf8(
+					QJsonDocument(result->arguments).toJson(QJsonDocument::Indented)));
+				guard->draftStatus_ =
+					"Tool selected and arguments drafted, not executed. Review schema and values.";
 				guard->sync();
-				return;
-			}
-			int index = -1;
-			for (int i = 0; i < guard->tools_->count(); ++i)
-				if (guard->tools_->itemData(i).toJsonObject() == result->tool)
-					index = i;
-			if (index < 0)
-				return;
-			// Selecting updates the exact definition and rebuilds the existing
-			// scalar fields; the JSON remains the authoritative argument draft.
-			guard->tools_->setCurrentIndex(index);
-			guard->args_->setPlainText(QString::fromUtf8(QJsonDocument(result->arguments).toJson(QJsonDocument::Indented)));
-			guard->draftStatus_ = "Tool selected and arguments drafted, not executed. Review schema and values.";
-			guard->sync();
-		}, 512, true);
-		draftStatus_ = ok ? "Selecting a tool and drafting arguments locally…" : "Local model unavailable or busy.";
+			},
+			512, true);
+		draftStatus_ = ok ? "Selecting a tool and drafting arguments locally…"
+				  : "Local model unavailable or busy.";
 		sync();
 	}
 	void draftArgs()

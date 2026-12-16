@@ -14,7 +14,8 @@ public:
 	using Target = std::function<std::optional<soma::ExternalGenerationTarget>()>;
 	using Stamp = std::pair<uint64_t, uint64_t>;
 	SomaForegroundProvider(std::shared_ptr<soma::Synapse> runtime, const QString &prefix, QWidget *parent)
-		: QWidget(parent), runtime_(std::move(runtime))
+		: QWidget(parent),
+		  runtime_(std::move(runtime))
 	{
 		auto *layout = new QVBoxLayout(this);
 		layout->setContentsMargins(0, 0, 0, 0);
@@ -60,36 +61,41 @@ public:
 		if (!external())
 			return runtime_->managed().ready();
 		const auto t = current();
-		return t && soma::LlamaClient::validRequest(t->port, t->model,
-			QJsonArray{QJsonObject{{"role", "user"}, {"content", "probe"}}}, t->key, 1);
+		return t &&
+		       soma::LlamaClient::validRequest(t->port, t->model,
+						       QJsonArray{QJsonObject{{"role", "user"}, {"content", "probe"}}},
+						       t->key, 1);
 	}
 	void sync()
 	{
 		status_->setVisible(external());
 		const auto t = external() ? current() : std::nullopt;
-		status_->setText(t && ready() ?
-			QString("127.0.0.1:%1 · %2 (external server controls routing)").arg(t->port).arg(t->model)
-			: "Set a model ID and port in Setup → Connections.");
+		status_->setText(t && ready() ? QString("127.0.0.1:%1 · %2 (external server controls routing)")
+							.arg(t->port)
+							.arg(t->model)
+					      : "Set a model ID and port in Setup → Connections.");
 	}
 	QString unavailable() const
 	{
-		return external() ? "Configure the external model in Connections." : "Start a managed generation model.";
+		return external() ? "Configure the external model in Connections."
+				  : "Start a managed generation model.";
 	}
-	bool submit(const QString &prompt, soma::LlamaClient::Completion completion, int tokens, bool jsonObject = false)
+	bool submit(const QString &prompt, soma::LlamaClient::Completion completion, int tokens,
+		    bool jsonObject = false)
 	{
 		return submitMessages(QJsonArray{QJsonObject{{"role", "user"}, {"content", prompt}}},
 				      std::move(completion), tokens, jsonObject);
 	}
-	bool submitMessages(const QJsonArray &messages, soma::LlamaClient::Completion completion,
-			    int tokens, bool jsonObject = false)
+	bool submitMessages(const QJsonArray &messages, soma::LlamaClient::Completion completion, int tokens,
+			    bool jsonObject = false)
 	{
 		if (!ready())
 			return false;
 		if (!external())
 			return runtime_->chatManagedMessages(messages, std::move(completion), tokens, jsonObject);
 		const auto t = current();
-		return t && runtime_->chatExternalMessages(*t, messages, std::move(completion),
-							 qMax(tokens, 1536), jsonObject);
+		return t && runtime_->chatExternalMessages(*t, messages, std::move(completion), qMax(tokens, 1536),
+							   jsonObject);
 	}
 	bool submitMedia(const QString &prompt, const QList<soma::LocalMedia> &media,
 			 soma::LlamaClient::Completion completion, int tokens = 256)
@@ -102,13 +108,17 @@ public:
 		return t && runtime_->chatExternalImages(*t, prompt, media, std::move(completion), qMax(tokens, 1536));
 	}
 	bool submitCopilot(const QString &prompt, const QJsonArray &tools, const QJsonArray &history,
-			   soma::LlamaClient::Completion completion, std::function<QJsonObject(QString)> readSense = {}, const QString &searchProgram = {})
+			   soma::LlamaClient::Completion completion, std::function<QJsonObject(QString)> readSense = {},
+			   const QString &searchProgram = {})
 	{
-		if (!ready()) return false;
+		if (!ready())
+			return false;
 		if (!external())
-			return runtime_->chatManagedActionTools(prompt,tools,true,std::move(completion),1536,true,history,std::move(readSense),searchProgram);
-		const auto t=current();
-		return t && runtime_->chatExternalActionTools(*t,prompt,tools,true,std::move(completion),2048,true,history,std::move(readSense),searchProgram);
+			return runtime_->chatManagedActionTools(prompt, tools, true, std::move(completion), 1536, true,
+								history, std::move(readSense), searchProgram);
+		const auto t = current();
+		return t && runtime_->chatExternalActionTools(*t, prompt, tools, true, std::move(completion), 2048,
+							      true, history, std::move(readSense), searchProgram);
 	}
 	std::function<void()> onChanged;
 

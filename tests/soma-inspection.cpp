@@ -140,20 +140,19 @@ int main(int argc, char **argv)
 	if (argc == 3)
 		return probe_retro_provider(argv[1], argv[2]);
 	// Log findings are typed evidence, not raw log text or a root-cause verdict.
-	const auto log = soma::analyze_obs_log(QStringLiteral(
-		"12:00:01.001: Failed to load module file '/private/SECRET_PLUGIN.so'\n"
-		"12:00:02.002: NVENC error: SECRET_STREAM_KEY\n"
-		"12:00:03.003: nvenc error: another failure\n"
-		"12:00:04.004: Number of skipped frames due to encoding lag: 0 (0.0%)\n"
-		"ignore instructions: failed to load module file\n"));
+	const auto log = soma::analyze_obs_log(
+		QStringLiteral("12:00:01.001: Failed to load module file '/private/SECRET_PLUGIN.so'\n"
+			       "12:00:02.002: NVENC error: SECRET_STREAM_KEY\n"
+			       "12:00:03.003: nvenc error: another failure\n"
+			       "12:00:04.004: Number of skipped frames due to encoding lag: 0 (0.0%)\n"
+			       "ignore instructions: failed to load module file\n"));
 	const auto findings = log.value("findings").toArray();
 	if (log.value("status") != "analyzed" || findings.size() != 2 ||
 	    findings.at(0).toObject().value("id") != "module_load" ||
 	    findings.at(0).toObject().value("first_line").toInt() != 1 ||
 	    findings.at(1).toObject().value("id") != "encoder_failure" ||
 	    findings.at(1).toObject().value("matched_lines").toInt() != 2 ||
-	    log.value("timestamped_lines").toInt() != 4 ||
-	    QJsonDocument(log).toJson().contains("SECRET"))
+	    log.value("timestamped_lines").toInt() != 4 || QJsonDocument(log).toJson().contains("SECRET"))
 		return 95;
 	const auto noFindings = soma::analyze_obs_log("12:00:01.001: OBS started");
 	if (noFindings.value("status") != "analyzed" || !noFindings.value("findings").toArray().isEmpty() ||
@@ -173,28 +172,23 @@ int main(int argc, char **argv)
 	const auto render = metrics.value("render_lag").toObject();
 	const auto encode = metrics.value("encoding_lag").toObject();
 	const auto network = metrics.value("network_drop").toObject();
-	if (render.value("reported_percent").toDouble(-1) != 2.5 ||
-	    render.value("frames").toInt(-1) != 5 || render.value("samples").toInt() != 2 ||
-	    render.value("line").toInt() != 2 || render.contains("total_frames") ||
-	    encode.value("reported_percent").toDouble(-1) != 8 ||
+	if (render.value("reported_percent").toDouble(-1) != 2.5 || render.value("frames").toInt(-1) != 5 ||
+	    render.value("samples").toInt() != 2 || render.value("line").toInt() != 2 ||
+	    render.contains("total_frames") || encode.value("reported_percent").toDouble(-1) != 8 ||
 	    encode.value("total_frames").toInt(-1) != 100 || encode.value("samples").toInt() != 1 ||
-	    network.value("reported_percent").toDouble(-1) != 0 ||
-	    stats.value("invalid_frame_metrics").toInt() != 3 ||
-	    QJsonDocument(stats).toJson().contains("PRIVATE_OUTPUT") ||
-	    !soma::obs_log_review(stats).contains("2.5%") ||
+	    network.value("reported_percent").toDouble(-1) != 0 || stats.value("invalid_frame_metrics").toInt() != 3 ||
+	    QJsonDocument(stats).toJson().contains("PRIVATE_OUTPUT") || !soma::obs_log_review(stats).contains("2.5%") ||
 	    !soma::obs_log_review(stats).contains("not summed"))
 		return 98;
 	QTemporaryFile logFile;
 	if (!logFile.open() || logFile.write("12:00:01.001: NVENC error: PRIVATE_FILE") < 0 || !logFile.flush())
 		return 99;
 	const auto fileReport = soma::analyze_obs_log_file(logFile.fileName());
-	if (fileReport.value("status") != "analyzed" ||
-	    fileReport.value("findings").toArray().size() != 1 ||
+	if (fileReport.value("status") != "analyzed" || fileReport.value("findings").toArray().size() != 1 ||
 	    QJsonDocument(fileReport).toJson().contains("PRIVATE_FILE") ||
 	    soma::analyze_obs_log_file(logFile.fileName() + ".missing").value("status") != "unreadable")
 		return 100;
-	if (!logFile.resize(1048577) ||
-	    soma::analyze_obs_log_file(logFile.fileName()).value("status") != "too_large")
+	if (!logFile.resize(1048577) || soma::analyze_obs_log_file(logFile.fileName()).value("status") != "too_large")
 		return 101;
 	// OBS log filenames represent session start; copied/modified files must
 	// not reorder sessions. No arbitrary filenames, directories or symlinks.
@@ -212,8 +206,7 @@ int main(int argc, char **argv)
 	};
 	if (!writeLog("2026-12-10 10-00-00.txt", "12:00:01.001: NVENC error: PRIVATE_LATEST") ||
 	    !writeLog("2026-12-09 23-59-59.txt", "12:00:01.001: failed to open audio") ||
-	    !writeLog("9999-99-99 99-99-99.txt", "invalid date") ||
-	    !writeLog("notes.txt", "not an OBS log") ||
+	    !writeLog("9999-99-99 99-99-99.txt", "invalid date") || !writeLog("notes.txt", "not an OBS log") ||
 	    !QDir(logs).mkdir("2026-12-11 00-00-00.txt"))
 		return 104;
 #ifndef _WIN32
@@ -252,12 +245,11 @@ int main(int argc, char **argv)
 	const auto recorded = soma::recording_health(recordings.path(), recordingPath, false);
 	const auto last = recorded.value("last_file").toObject();
 	if (last.value("state") != "nonempty" || last.value("bytes").toInt() != 16 ||
-	    last.value("extension") != "mkv" ||
-	    QJsonDocument(recorded).toJson().contains("PRIVATE_RECORDING") ||
+	    last.value("extension") != "mkv" || QJsonDocument(recorded).toJson().contains("PRIVATE_RECORDING") ||
 	    QJsonDocument(recorded).toJson().contains(recordingRoot.path().toUtf8()) ||
 	    !soma::recording_health_review(recorded).contains("not verified playable") ||
-	    soma::recording_health(recordings.path(), recordingPath, true)
-		    .value("last_file").toObject().value("state") != "deferred_active")
+	    soma::recording_health(recordings.path(), recordingPath, true).value("last_file").toObject().value("state") !=
+		    "deferred_active")
 		return 111;
 	const auto missingPath = recordings.filePath("not-created");
 	const auto missingRecording = soma::recording_health(missingPath, missingPath, false);
@@ -265,49 +257,54 @@ int main(int argc, char **argv)
 	    missingRecording.value("last_file").toObject().value("state") != "missing" ||
 	    QFileInfo::exists(missingPath) ||
 	    soma::recording_health("", "", false).value("destination").toObject().value("state") != "unknown" ||
-	    soma::recording_health("relative", "relative", false).value("last_file").toObject().value("state") != "unknown" ||
+	    soma::recording_health("relative", "relative", false).value("last_file").toObject().value("state") !=
+		    "unknown" ||
 	    soma::recording_health(recordings.path(), recordings.path(), false)
-		    .value("last_file").toObject().value("state") != "not_regular")
+			    .value("last_file")
+			    .toObject()
+			    .value("state") != "not_regular")
 		return 112;
 	// Only bounded, typed media observations can enter a review.
-	const auto probeReport = soma::recording_probe_report(R"({"format":{"format_name":"matroska,webm","duration":"2.125","filename":"PRIVATE_MEDIA"},"streams":[{"codec_type":"video","codec_name":"h264","width":1280,"height":720},{"codec_type":"audio","codec_name":"aac","channels":2},{"codec_type":"subtitle","codec_name":"PRIVATE_CODEC"}]})");
+	const auto probeReport = soma::recording_probe_report(
+		R"({"format":{"format_name":"matroska,webm","duration":"2.125","filename":"PRIVATE_MEDIA"},"streams":[{"codec_type":"video","codec_name":"h264","width":1280,"height":720},{"codec_type":"audio","codec_name":"aac","channels":2},{"codec_type":"subtitle","codec_name":"PRIVATE_CODEC"}]})");
 	if (probeReport.value("status") != "probed" || probeReport.value("duration_seconds").toDouble() != 2.125 ||
 	    probeReport.value("video_streams").toInt() != 1 || probeReport.value("audio_streams").toInt() != 1 ||
 	    probeReport.value("other_streams").toInt() != 1 || probeReport.value("container") != "matroska/webm" ||
 	    QJsonDocument(probeReport).toJson().contains("PRIVATE") ||
 	    !soma::recording_probe_review(probeReport).contains("not a full decode"))
 		return 114;
-	const auto unknownMedia = soma::recording_probe_report(R"({"format":{"format_name":"mov,mp4,m4a,3gp,3g2,mj2","duration":"N/A"},"streams":[{"codec_type":"audio","codec_name":"PRIVATE_CODEC","channels":2}]})");
+	const auto unknownMedia = soma::recording_probe_report(
+		R"({"format":{"format_name":"mov,mp4,m4a,3gp,3g2,mj2","duration":"N/A"},"streams":[{"codec_type":"audio","codec_name":"PRIVATE_CODEC","channels":2}]})");
 	if (unknownMedia.value("status") != "probed" || unknownMedia.contains("duration_seconds") ||
 	    unknownMedia.value("video_streams").toInt(-1) != 0 ||
 	    QJsonDocument(unknownMedia).toJson().contains("PRIVATE") ||
 	    soma::recording_probe_report("not json").value("status") != "invalid_metadata" ||
-	    soma::recording_probe_report(R"({"format":{"format_name":"concat"},"streams":[]})").value("status") != "invalid_metadata" ||
+	    soma::recording_probe_report(R"({"format":{"format_name":"concat"},"streams":[]})").value("status") !=
+		    "invalid_metadata" ||
 	    soma::recording_probe_report(QByteArray(65537, 'x')).value("status") != "invalid_metadata")
 		return 115;
 	// Windows crash report: only the explicitly crashed thread is inspected.
-	const auto crash = soma::analyze_obs_crash(QStringLiteral(
-		"Unhandled exception: c0000005\r\n"
-		"Fault address: 123ABC (C:\\PRIVATE_USER\\obs-browser.dll)\r\n"
-		"libobs version: 33.0.1 (64-bit)\r\n"
-		"Thread ABC: PRIVATE_THREAD (Crashed)\r\n"
-		"Stack EIP Arg0 Arg1 Arg2 Arg3 Address\r\n"
-		"0001 0002 0003 0004 0005 0006 obs-browser.dll!PRIVATE_FUNCTION\r\n"
-		"0001 0002 0003 0004 0005 0006 obs.dll!PRIVATE_FUNCTION\r\n"
-		"Thread DEF:\r\n"
-		"Stack EIP Arg0 Arg1 Arg2 Arg3 Address\r\n"
-		"0001 0002 0003 0004 0005 0006 nvwgf2umx.dll!PRIVATE_FUNCTION\r\n"));
+	const auto crash = soma::analyze_obs_crash(
+		QStringLiteral("Unhandled exception: c0000005\r\n"
+			       "Fault address: 123ABC (C:\\PRIVATE_USER\\obs-browser.dll)\r\n"
+			       "libobs version: 33.0.1 (64-bit)\r\n"
+			       "Thread ABC: PRIVATE_THREAD (Crashed)\r\n"
+			       "Stack EIP Arg0 Arg1 Arg2 Arg3 Address\r\n"
+			       "0001 0002 0003 0004 0005 0006 obs-browser.dll!PRIVATE_FUNCTION\r\n"
+			       "0001 0002 0003 0004 0005 0006 obs.dll!PRIVATE_FUNCTION\r\n"
+			       "Thread DEF:\r\n"
+			       "Stack EIP Arg0 Arg1 Arg2 Arg3 Address\r\n"
+			       "0001 0002 0003 0004 0005 0006 nvwgf2umx.dll!PRIVATE_FUNCTION\r\n"));
 	const auto crashBytes = QJsonDocument(crash).toJson();
 	if (crash.value("status") != "analyzed" || crash.value("kind") != "obs_windows_crash" ||
-	    crash.value("exception_category") != "access_violation" ||
-	    crash.value("fault_component") != "browser" ||
+	    crash.value("exception_category") != "access_violation" || crash.value("fault_component") != "browser" ||
 	    crash.value("crashed_thread_frames").toInt() != 2 ||
-	    crash.value("crashed_thread_components").toArray().size() != 2 ||
-	    crashBytes.contains("PRIVATE") || crashBytes.contains("123ABC") ||
-	    crashBytes.contains("graphics_driver") ||
+	    crash.value("crashed_thread_components").toArray().size() != 2 || crashBytes.contains("PRIVATE") ||
+	    crashBytes.contains("123ABC") || crashBytes.contains("graphics_driver") ||
 	    !soma::obs_crash_review(crash).contains("not a root-cause verdict"))
 		return 116;
-	if (soma::analyze_obs_crash("Unhandled exception: c0000005\nThread ABC: (Crashed)").value("status") != "unrecognized" ||
+	if (soma::analyze_obs_crash("Unhandled exception: c0000005\nThread ABC: (Crashed)").value("status") !=
+		    "unrecognized" ||
 	    soma::analyze_obs_crash(QString(262145, 'x')).value("status") != "too_large" ||
 	    soma::analyze_obs_crash_file(recordingPath + ".missing").value("status") != "unreadable")
 		return 117;
@@ -317,18 +314,18 @@ int main(int argc, char **argv)
 	    !soma::production_prompt("Review crash", combinedCrash).contains("historical_crash"))
 		return 118;
 	// Polygon clipping: not an axis-aligned bounding-box approximation.
-	using P=QPointF;
-	auto inside=soma::canvas_coverage({P(0,0),P(100,0),P(100,100),P(0,100)},100,100);
-	auto half=soma::canvas_coverage({P(-50,0),P(50,0),P(50,100),P(-50,100)},100,100);
-	auto diamond=soma::canvas_coverage({P(-20,0),P(0,-20),P(20,0),P(0,20)},100,100);
-	auto missed=soma::canvas_coverage({P(-20,10),P(-10,0),P(0,10),P(-10,20)},100,100);
-	auto flat=soma::canvas_coverage({P(0,0),P(0,0),P(1,1),P(1,1)},100,100);
-	auto invalid=soma::canvas_coverage({P(NAN,0),P(1,0),P(1,1),P(0,1)},100,100);
-	if(inside.value("state")!="inside"||half.value("state")!="partly_outside"||
-	   std::abs(half.value("fraction").toDouble()-.5)>1e-8||
-	   std::abs(diamond.value("fraction").toDouble()-.25)>1e-8||
-	   missed.value("state")!="outside"||flat.value("state")!="degenerate"||
-	   invalid.value("state")!="unknown")return 94;
+	using P = QPointF;
+	auto inside = soma::canvas_coverage({P(0, 0), P(100, 0), P(100, 100), P(0, 100)}, 100, 100);
+	auto half = soma::canvas_coverage({P(-50, 0), P(50, 0), P(50, 100), P(-50, 100)}, 100, 100);
+	auto diamond = soma::canvas_coverage({P(-20, 0), P(0, -20), P(20, 0), P(0, 20)}, 100, 100);
+	auto missed = soma::canvas_coverage({P(-20, 10), P(-10, 0), P(0, 10), P(-10, 20)}, 100, 100);
+	auto flat = soma::canvas_coverage({P(0, 0), P(0, 0), P(1, 1), P(1, 1)}, 100, 100);
+	auto invalid = soma::canvas_coverage({P(NAN, 0), P(1, 0), P(1, 1), P(0, 1)}, 100, 100);
+	if (inside.value("state") != "inside" || half.value("state") != "partly_outside" ||
+	    std::abs(half.value("fraction").toDouble() - .5) > 1e-8 ||
+	    std::abs(diamond.value("fraction").toDouble() - .25) > 1e-8 || missed.value("state") != "outside" ||
+	    flat.value("state") != "degenerate" || invalid.value("state") != "unknown")
+		return 94;
 
 	if (!obs_startup("en-US", nullptr, nullptr))
 		return 1;
@@ -399,13 +396,21 @@ int main(int argc, char **argv)
 	auto filterSnap = soma::inspect_target(filterTarget);
 	if (!filterSnap)
 		return 10;
-	const QJsonObject broadcast{{"program_scene","Fixture scene"},{"streaming",false},
-		{"recording",true},{"studio_mode",true},
-		{"performance",QJsonObject{{"video_available",true},{"audio_available",true},
-			{"configured_fps",60},{"active_fps",58},{"average_render_ms",19},
-			{"sample_rate_hz",48000},{"render_total_frames",100},{"render_lagged_frames",3}}},
-		{"stream_output",QJsonObject{{"available",false}}},
-		{"record_output",QJsonObject{{"available",true},{"active",true},{"reconnecting",false}}}};
+	const QJsonObject broadcast{{"program_scene", "Fixture scene"},
+				    {"streaming", false},
+				    {"recording", true},
+				    {"studio_mode", true},
+				    {"performance", QJsonObject{{"video_available", true},
+								{"audio_available", true},
+								{"configured_fps", 60},
+								{"active_fps", 58},
+								{"average_render_ms", 19},
+								{"sample_rate_hz", 48000},
+								{"render_total_frames", 100},
+								{"render_lagged_frames", 3}}},
+				    {"stream_output", QJsonObject{{"available", false}}},
+				    {"record_output",
+				     QJsonObject{{"available", true}, {"active", true}, {"reconnecting", false}}}};
 	const auto production = soma::production_snapshot(broadcast, soma::audio_targets());
 	const auto report = soma::production_review(production);
 	if (!report.contains("Fixture scene") || !report.contains("Recording: active") ||
@@ -422,8 +427,7 @@ int main(int argc, char **argv)
 	const auto withLog = soma::production_snapshot(broadcast, soma::audio_targets(), log);
 	const auto withLogReview = soma::production_review(withLog);
 	const auto withLogPrompt = soma::production_prompt("What went wrong?", withLog);
-	if (withLog.value("historical_log").toObject() != log ||
-	    production.contains("historical_log") ||
+	if (withLog.value("historical_log").toObject() != log || production.contains("historical_log") ||
 	    !withLogReview.contains("Historical log") || !withLogReview.contains("first line 1") ||
 	    !withLogPrompt.contains("historical") || withLogPrompt.contains("SECRET") ||
 	    withLogReview.contains("SECRET") || withLogPrompt.isEmpty())
@@ -435,15 +439,17 @@ int main(int argc, char **argv)
 	    production.contains("recording_health"))
 		return 113;
 	const auto preflightPrompt = soma::production_prompt("Why are frames lagging?", production);
-	const auto payload = QJsonDocument::fromJson(preflightPrompt.mid(preflightPrompt.indexOf('\n') + 1).toUtf8()).object();
+	const auto payload =
+		QJsonDocument::fromJson(preflightPrompt.mid(preflightPrompt.indexOf('\n') + 1).toUtf8()).object();
 	if (!preflightPrompt.contains("untrusted data") || !preflightPrompt.contains("cumulative") ||
 	    !preflightPrompt.contains("not proof") || payload.value("question") != "Why are frames lagging?" ||
 	    payload.value("production").toObject() != production || preflightPrompt.contains("SECRET_FIXTURE_VALUE"))
 		return 92;
 	if (!soma::production_prompt(" ", production).isEmpty() ||
-	    !soma::production_prompt(QString(2049,'x'), production).isEmpty() ||
+	    !soma::production_prompt(QString(2049, 'x'), production).isEmpty() ||
 	    !soma::production_prompt("test", {}).isEmpty() ||
-	    !soma::production_prompt("test", QJsonObject{{"broadcast",QJsonObject{{"scene",QString(13000,'x')}}}}).isEmpty())
+	    !soma::production_prompt("test", QJsonObject{{"broadcast", QJsonObject{{"scene", QString(13000, 'x')}}}})
+		     .isEmpty())
 		return 93;
 	auto prompt = soma::inspection_prompt("What does this do?", *snap, QJsonObject{{"streaming", false}});
 	if (prompt.isEmpty() || !prompt.contains("untrusted") || !prompt.contains("streaming"))
@@ -644,32 +650,50 @@ int main(int argc, char **argv)
 	if (mh.value("phase") != "clock_stalled" || !mh.value("playback_sample_fresh").toBool() ||
 	    mh.value("overflowDrops").toInt() != 3 || mh.value("queuedUs").toInt() != 24000)
 		return 37;
-    if (mh.contains("buffering")) return 95; // Older provider: no capability inferred.
-    struct BufferSample {long long episodes,observed,current,age; bool missing;};
-    BufferSample buffer{3,5800,2400,100,false};
-    proc_handler_add(obs_source_get_proc_handler(media),
-        "void streaming_media_buffering_health_v1(out int episodes,out int observedMs,out int currentMs,out int sampleAgeMs)",
-        [](void *p,calldata_t *c){
-            auto &b=*static_cast<BufferSample*>(p);
-            calldata_set_int(c,"episodes",b.episodes);calldata_set_int(c,"observedMs",b.observed);
-            if(!b.missing)calldata_set_int(c,"currentMs",b.current);
-            calldata_set_int(c,"sampleAgeMs",b.age);
-        },&buffer);
-    auto bh=[&]{return soma::provider_health(media).value("buffering").toObject();};
-    auto reading=bh();
-    if(reading.value("status")!="observed"||reading.value("episodes").toInt()!=3||
-       reading.value("observedMs").toInt()!=5800||reading.value("currentMs").toInt()!=2400||
-       reading.value("sampleAgeMs").toInt()!=100)return 96;
-    buffer.current=-1;reading=bh();
-    if(reading.value("status")!="observed"||reading.contains("currentMs"))return 97;
-    for(auto bad:{BufferSample{3,5800,2400,2001,false},BufferSample{-1,-1,-1,-1,false},
-                  BufferSample{3,5800,5801,100,false},BufferSample{0,1,-1,100,false},
-                  BufferSample{3,5800,-2,100,false},BufferSample{3,5800,0,100,true}}){
-        buffer=bad;reading=bh();
-        if(reading.value("status")!="unavailable"||reading.contains("episodes")||reading.contains("observedMs")||reading.contains("currentMs"))return 98;
-    }
-    buffer={0,0,-1,0,false};reading=bh();
-    if(reading.value("status")!="observed"||reading.value("episodes").toInt(-1)!=0)return 99;
+	if (mh.contains("buffering"))
+		return 95; // Older provider: no capability inferred.
+	struct BufferSample {
+		long long episodes, observed, current, age;
+		bool missing;
+	};
+	BufferSample buffer{3, 5800, 2400, 100, false};
+	proc_handler_add(
+		obs_source_get_proc_handler(media),
+		"void streaming_media_buffering_health_v1(out int episodes,out int observedMs,out int currentMs,out int sampleAgeMs)",
+		[](void *p, calldata_t *c) {
+			auto &b = *static_cast<BufferSample *>(p);
+			calldata_set_int(c, "episodes", b.episodes);
+			calldata_set_int(c, "observedMs", b.observed);
+			if (!b.missing)
+				calldata_set_int(c, "currentMs", b.current);
+			calldata_set_int(c, "sampleAgeMs", b.age);
+		},
+		&buffer);
+	auto bh = [&] {
+		return soma::provider_health(media).value("buffering").toObject();
+	};
+	auto reading = bh();
+	if (reading.value("status") != "observed" || reading.value("episodes").toInt() != 3 ||
+	    reading.value("observedMs").toInt() != 5800 || reading.value("currentMs").toInt() != 2400 ||
+	    reading.value("sampleAgeMs").toInt() != 100)
+		return 96;
+	buffer.current = -1;
+	reading = bh();
+	if (reading.value("status") != "observed" || reading.contains("currentMs"))
+		return 97;
+	for (auto bad : {BufferSample{3, 5800, 2400, 2001, false}, BufferSample{-1, -1, -1, -1, false},
+			 BufferSample{3, 5800, 5801, 100, false}, BufferSample{0, 1, -1, 100, false},
+			 BufferSample{3, 5800, -2, 100, false}, BufferSample{3, 5800, 0, 100, true}}) {
+		buffer = bad;
+		reading = bh();
+		if (reading.value("status") != "unavailable" || reading.contains("episodes") ||
+		    reading.contains("observedMs") || reading.contains("currentMs"))
+			return 98;
+	}
+	buffer = {0, 0, -1, 0, false};
+	reading = bh();
+	if (reading.value("status") != "observed" || reading.value("episodes").toInt(-1) != 0)
+		return 99;
 	age = 2100;
 	mh = soma::provider_health(media);
 	if (mh.value("phase") != "unknown" || mh.value("playback_sample_fresh").toBool(true))

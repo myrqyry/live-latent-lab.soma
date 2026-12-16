@@ -112,7 +112,9 @@ public:
 						"Capture and review evidence before sharing with a model.",
 						"Read-only inspection and production preflight.",
 						"Discover, draft and review local MCP tool calls."};
-					auto update = [=](int index) { description->setText(descriptions.value(index)); };
+					auto update = [=](int index) {
+						description->setText(descriptions.value(index));
+					};
 					connect(selector, &QComboBox::currentIndexChanged, description, update);
 					update(selector->currentIndex());
 					column->addWidget(description);
@@ -133,12 +135,14 @@ public:
 			auto *perceptionTabs = new QTabWidget(perceptionPage);
 			perceptionTabs->setObjectName("soma-perception-views");
 			auto *perceptionRoot = new QVBoxLayout(perceptionPage);
-			perceptionRoot->setContentsMargins(0,0,0,0);
+			perceptionRoot->setContentsMargins(0, 0, 0, 0);
 			perceptionRoot->addWidget(perceptionTabs);
 			auto *sensoryPage = new QWidget(perceptionTabs);
-			perceptionTabs->addTab(sensoryPage,"Sight & Sound");
-			if(!visual)visual=new QLabel("Visual capture is available in the native OBS host.",perceptionTabs);
-			perceptionTabs->addTab(visual,"Visual");
+			perceptionTabs->addTab(sensoryPage, "Sight & Sound");
+			if (!visual)
+				visual = new QLabel("Visual capture is available in the native OBS host.",
+						    perceptionTabs);
+			perceptionTabs->addTab(visual, "Visual");
 			auto *perceptionLayout = new QVBoxLayout(sensoryPage);
 			perceptionLayout->setContentsMargins(0, 0, 0, 0);
 			perceptionLayout->addWidget(perception_, 1);
@@ -146,7 +150,7 @@ public:
 				new QLabel(QStringLiteral("Available perception endpoints"), perceptionPage));
 			perceptionLayout->addWidget(inputs_, 1);
 			copilot_ = new SomaCopilotWidget(runtime, actions, switchScene, current, tabs);
-			copilot_->onDiscover=std::move(discover);
+			copilot_->onDiscover = std::move(discover);
 			assistant_ = new SomaAssistantWidget(runtime, actions, std::move(switchScene),
 							     std::move(current), tabs);
 			auto externalTarget = [generation = QPointer<SomaGenerationWidget>(generation_)]()
@@ -164,12 +168,16 @@ public:
 			overlay_ = new SomaOverlayKitWidget(runtime, std::move(actions), tabs);
 			creative_ = new SomaCreativeWidget(runtime, tabs);
 			highlights_ = new SomaHighlightsWidget(tabs);
-			copilot_->onHighlightSnapshot=[h=QPointer<SomaHighlightsWidget>(highlights_)]{
-				return h?h->chatSnapshot():QJsonArray{};
+			copilot_->onHighlightSnapshot = [h = QPointer<SomaHighlightsWidget>(highlights_)] {
+				return h ? h->chatSnapshot() : QJsonArray{};
 			};
-			copilot_->onHighlightMontage=[h=QPointer<SomaHighlightsWidget>(highlights_)](const QJsonArray &snapshot,
-				const QJsonArray &ids,QWidget *parent,std::function<bool()> current,std::function<void(QString)> finished){
-				return h?h->assembleChat(snapshot,ids,parent,std::move(current),std::move(finished)):QString("Highlights unavailable.");
+			copilot_->onHighlightMontage = [h = QPointer<SomaHighlightsWidget>(highlights_)](
+							       const QJsonArray &snapshot, const QJsonArray &ids,
+							       QWidget *parent, std::function<bool()> current,
+							       std::function<void(QString)> finished) {
+				return h ? h->assembleChat(snapshot, ids, parent, std::move(current),
+							   std::move(finished))
+					 : QString("Highlights unavailable.");
 			};
 
 			evidence_ = new SomaEvidenceWidget(runtime, tabs);
@@ -192,7 +200,9 @@ public:
 						{"Audio graphs", graphs_},
 						{"Datamosh", instrument_}});
 			auto *localMemory = new SomaLocalMemoryWidget(runtime, tabs);
-			addWorkspace("Context & Tools", {{"Generate", generation_}, {"Agents", agents_}, {"Memory", memory},
+			addWorkspace("Context & Tools", {{"Generate", generation_},
+							 {"Agents", agents_},
+							 {"Memory", memory},
 							 {"Local memory", localMemory},
 							 {"Perception", perceptionPage},
 							 {"Evidence", evidence_},
@@ -213,8 +223,8 @@ public:
 					}
 				}
 			};
-			connect(localMemory->findChild<QPushButton *>("soma-local-index-setup"), &QPushButton::clicked, this,
-				[models, navigate] {
+			connect(localMemory->findChild<QPushButton *>("soma-local-index-setup"), &QPushButton::clicked,
+				this, [models, navigate] {
 					navigate("Models");
 					if (auto *role = models->findChild<QComboBox *>("soma-model-role"))
 						role->setCurrentIndex(1);
@@ -227,16 +237,21 @@ public:
 					if (auto *toggle = assistant_->findChild<QToolButton *>("soma-workflow-toggle"))
 						toggle->setChecked(true);
 				});
-			copilot_->onSetup = [navigate](bool external) { navigate(external ? "Connections" : "Models"); };
-			connect(tabs,&QTabWidget::currentChanged,this,[=](int i){
-				const bool chat = i==0;
+			copilot_->onSetup = [navigate](bool external) {
+				navigate(external ? "Connections" : "Models");
+			};
+			connect(tabs, &QTabWidget::currentChanged, this, [=](int i) {
+				const bool chat = i == 0;
 				quick->setVisible(!chat);
 				title->setVisible(!chat);
 				refresh->setVisible(!chat);
 				scene_->setVisible(!chat);
 			});
 			tabs->setCurrentIndex(0);
-			quick->hide(); title->hide(); refresh->hide(); scene_->hide();
+			quick->hide();
+			title->hide();
+			refresh->hide();
+			scene_->hide();
 			layout->insertWidget(0, tabs, 1);
 		} else {
 			layout->addStretch();
@@ -268,29 +283,52 @@ public:
 			overlay_->refreshDestinationCatalog();
 	}
 
-    void setReplayBackend(std::function<bool()> active,std::function<void()> save) {
-        if(highlights_)highlights_->setBackend(std::move(active),std::move(save));
-    }
-    void replaySaved(const QString &path){if(highlights_)highlights_->saved(path);}
-    void replayStateChanged(){if(highlights_)highlights_->refresh();}
-	void setCueDeckHost(QObject *host) { if (assistant_) assistant_->setCueDeckHost(host); }
+	void setReplayBackend(std::function<bool()> active, std::function<void()> save)
+	{
+		if (highlights_)
+			highlights_->setBackend(std::move(active), std::move(save));
+	}
+	void replaySaved(const QString &path)
+	{
+		if (highlights_)
+			highlights_->saved(path);
+	}
+	void replayStateChanged()
+	{
+		if (highlights_)
+			highlights_->refresh();
+	}
+	void setCueDeckHost(QObject *host)
+	{
+		if (assistant_)
+			assistant_->setCueDeckHost(host);
+	}
 	void setLogDirectory(const QString &directory)
 	{
-		if (copilot_) copilot_->setLogDirectory(directory);
-		if (inspection_) inspection_->setLogDirectory(directory);
+		if (copilot_)
+			copilot_->setLogDirectory(directory);
+		if (inspection_)
+			inspection_->setLogDirectory(directory);
 	}
 	void setRecordingHealth(SomaInspectionWidget::Broadcast read)
 	{
-		if (inspection_) inspection_->setRecordingHealth(std::move(read));
+		if (inspection_)
+			inspection_->setRecordingHealth(std::move(read));
 	}
 	void setRecordingProbeBackend(std::function<QString()> last, std::function<bool()> active)
 	{
-		if (inspection_) inspection_->setRecordingProbeBackend(std::move(last), std::move(active));
+		if (inspection_)
+			inspection_->setRecordingProbeBackend(std::move(last), std::move(active));
 	}
-	void recordingStarted() { if (inspection_) inspection_->recordingStarted(); }
+	void recordingStarted()
+	{
+		if (inspection_)
+			inspection_->recordingStarted();
+	}
 	void invalidateActions()
 	{
-		if (copilot_) copilot_->reset();
+		if (copilot_)
+			copilot_->reset();
 		if (mcp_)
 			mcp_->reset();
 		if (evidence_)

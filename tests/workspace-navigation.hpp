@@ -24,6 +24,7 @@ inline bool somaSelectView(QTabWidget *tabs, const QString &name)
 inline QString somaCurrentView(QTabWidget *tabs)
 {
 	auto *selector = tabs && tabs->currentWidget()
-		? tabs->currentWidget()->findChild<QComboBox *>("soma-workspace-view") : nullptr;
+				 ? tabs->currentWidget()->findChild<QComboBox *>("soma-workspace-view")
+				 : nullptr;
 	return selector ? selector->currentText() : QString{};
 }

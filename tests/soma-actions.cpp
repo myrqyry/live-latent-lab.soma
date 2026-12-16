@@ -19,29 +19,39 @@ static void *create(obs_data_t *, obs_source_t *s)
 	return s;
 }
 static void destroy(void *) {}
-static obs_properties_t *controls(void *){
- auto *p=obs_properties_create();
- auto *group=obs_properties_create();
- obs_properties_add_float_slider(group,"gain","Gain",0,2,.1);
- obs_properties_add_group(p,"controls","Controls",OBS_GROUP_NORMAL,group);
- obs_properties_add_bool(p,"bypass","Bypass");
- obs_properties_add_color_alpha(p,"tint","Tint");
- auto *mode=obs_properties_add_list(p,"mode","Mode",OBS_COMBO_TYPE_LIST,OBS_COMBO_FORMAT_STRING);
- obs_property_list_add_string(mode,"Smooth","smooth");
- obs_property_list_add_string(mode,"Sharp","sharp");
- obs_property_list_add_string(mode,"Disabled","disabled");
- obs_property_list_item_disable(mode,2,true);
- auto *path=obs_properties_add_list(p,"file_choice","File",OBS_COMBO_TYPE_LIST,OBS_COMBO_FORMAT_STRING);
- obs_property_list_add_string(path,"File","/tmp/private.txt");
- auto *editable=obs_properties_add_list(p,"editable","Editable",OBS_COMBO_TYPE_EDITABLE,OBS_COMBO_FORMAT_STRING);
- obs_property_list_add_string(editable,"Choice","choice");
+static obs_properties_t *controls(void *)
+{
+	auto *p = obs_properties_create();
+	auto *group = obs_properties_create();
+	obs_properties_add_float_slider(group, "gain", "Gain", 0, 2, .1);
+	obs_properties_add_group(p, "controls", "Controls", OBS_GROUP_NORMAL, group);
+	obs_properties_add_bool(p, "bypass", "Bypass");
+	obs_properties_add_color_alpha(p, "tint", "Tint");
+	auto *mode = obs_properties_add_list(p, "mode", "Mode", OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_STRING);
+	obs_property_list_add_string(mode, "Smooth", "smooth");
+	obs_property_list_add_string(mode, "Sharp", "sharp");
+	obs_property_list_add_string(mode, "Disabled", "disabled");
+	obs_property_list_item_disable(mode, 2, true);
+	auto *path = obs_properties_add_list(p, "file_choice", "File", OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_STRING);
+	obs_property_list_add_string(path, "File", "/tmp/private.txt");
+	auto *editable =
+		obs_properties_add_list(p, "editable", "Editable", OBS_COMBO_TYPE_EDITABLE, OBS_COMBO_FORMAT_STRING);
+	obs_property_list_add_string(editable, "Choice", "choice");
 
- auto *hidden=obs_properties_add_int(p,"hidden","Hidden",0,10,1);
- obs_property_set_visible(hidden,false);
- obs_properties_add_text(p,"secret","Secret",OBS_TEXT_PASSWORD);
- return p;
+	auto *hidden = obs_properties_add_int(p, "hidden", "Hidden", 0, 10, 1);
+	obs_property_set_visible(hidden, false);
+	obs_properties_add_text(p, "secret", "Secret", OBS_TEXT_PASSWORD);
+	return p;
 }
-static void defaults(obs_data_t *d){obs_data_set_default_double(d,"gain",1.0);obs_data_set_default_bool(d,"bypass",false);obs_data_set_default_int(d,"tint",0xff403020);obs_data_set_default_string(d,"mode","smooth");obs_data_set_default_string(d,"file_choice","/tmp/private.txt");obs_data_set_default_string(d,"editable","choice");}
+static void defaults(obs_data_t *d)
+{
+	obs_data_set_default_double(d, "gain", 1.0);
+	obs_data_set_default_bool(d, "bypass", false);
+	obs_data_set_default_int(d, "tint", 0xff403020);
+	obs_data_set_default_string(d, "mode", "smooth");
+	obs_data_set_default_string(d, "file_choice", "/tmp/private.txt");
+	obs_data_set_default_string(d, "editable", "choice");
+}
 
 int main(int argc, char **argv)
 {
@@ -60,16 +70,16 @@ int main(int argc, char **argv)
 	info.get_name = name;
 	info.create = create;
 	info.destroy = destroy;
-	info.get_properties=controls;
-	info.get_defaults=defaults;
+	info.get_properties = controls;
+	info.get_defaults = defaults;
 	obs_register_source(&info);
-	auto registeredFixture=info;
-	registeredFixture.id="soma.filter.fixture";
-	registeredFixture.type=OBS_SOURCE_TYPE_FILTER;
+	auto registeredFixture = info;
+	registeredFixture.id = "soma.filter.fixture";
+	registeredFixture.type = OBS_SOURCE_TYPE_FILTER;
 	obs_register_source(&registeredFixture);
-	auto videoFilter=registeredFixture;
-	videoFilter.id="soma.video.fixture";
-	videoFilter.output_flags=OBS_SOURCE_VIDEO;
+	auto videoFilter = registeredFixture;
+	videoFilter.id = "soma.video.fixture";
+	videoFilter.output_flags = OBS_SOURCE_VIDEO;
 	obs_register_source(&videoFilter);
 
 	auto *source = obs_source_create(info.id, "Fixture microphone", nullptr, nullptr);
@@ -83,62 +93,93 @@ int main(int argc, char **argv)
 	auto catalog = soma::action_snapshot(inventory, {}, {});
 	auto schema = soma::action_tools(catalog);
 	{
-		auto snap=catalog;snap.collection="settings-fixture";
-		const auto props=soma::read_plugin_properties(snap,"a1");
-		const auto rows=props.value("properties").toArray();
-		if(rows.size()!=4||rows.first().toObject().value("key")!="gain"||
-		   rows.first().toObject().value("current")!=1.0||QJsonDocument(props).toJson().contains("secret"))return 122;
-		auto plan=QString(R"({"op":"set_plugin_property","target":"a1","value":{"key":"gain","before":1.0,"after":1.5}})");
+		auto snap = catalog;
+		snap.collection = "settings-fixture";
+		const auto props = soma::read_plugin_properties(snap, "a1");
+		const auto rows = props.value("properties").toArray();
+		if (rows.size() != 4 || rows.first().toObject().value("key") != "gain" ||
+		    rows.first().toObject().value("current") != 1.0 || QJsonDocument(props).toJson().contains("secret"))
+			return 122;
+		auto plan = QString(
+			R"({"op":"set_plugin_property","target":"a1","value":{"key":"gain","before":1.0,"after":1.5}})");
 		soma::ActionReview editor;
-		if(editor.prepare(plan,snap)||!editor.prepare(plan,snap,false,true)||!editor.recipe().isEmpty())return 123;
-		const auto disclosure=editor.description();
-		if(editor.apply(snap)!="verified")return 124;
-		if(!disclosure.contains("settings readback")||!disclosure.contains("not verified"))return 134;
+		if (editor.prepare(plan, snap) || !editor.prepare(plan, snap, false, true) ||
+		    !editor.recipe().isEmpty())
+			return 123;
+		const auto disclosure = editor.description();
+		if (editor.apply(snap) != "verified")
+			return 124;
+		if (!disclosure.contains("settings readback") || !disclosure.contains("not verified"))
+			return 134;
 		{
-			auto typedPlan=QString(R"({"op":"set_plugin_property","target":"a1","value":{"key":"gain","before":1.5,"after":1.0}})");
+			auto typedPlan = QString(
+				R"({"op":"set_plugin_property","target":"a1","value":{"key":"gain","before":1.5,"after":1.0}})");
 			soma::ActionReview typed;
-			if(!typed.prepare(typedPlan,snap,false,true))return 135;
-			const auto receipt=typed.applyReceipt(snap);
-			if(receipt.outcome!=soma::ActionOutcome::Verified||
-			   receipt.evidence!=soma::EvidenceKind::SettingsReadback||
-			   !receipt.verified()||receipt.name()!="verified"||
-			   receipt.toJson().value("evidence").toString()!="settings-readback")return 136;
-			if(soma::action_outcome_from("submitted; readback not verified")!=soma::ActionOutcome::Unverified||
-			   soma::action_outcome_from("stale")!=soma::ActionOutcome::Stale||
-			   soma::action_outcome_from("no proposal")!=soma::ActionOutcome::None||
-			   soma::action_outcome_from("already satisfied")!=soma::ActionOutcome::AlreadySatisfied||
-			   soma::action_outcome_from("unknown failure")!=soma::ActionOutcome::Failed||
-			   soma::receipt_for_legacy("submitted; readback not verified").verified()||
-			   soma::receipt_for_legacy("submitted; readback not verified").outcome!=soma::ActionOutcome::Unverified)return 138;
-			auto restorePlan=QString(R"({"op":"set_plugin_property","target":"a1","value":{"key":"gain","before":1.0,"after":1.5}})");
+			if (!typed.prepare(typedPlan, snap, false, true))
+				return 135;
+			const auto receipt = typed.applyReceipt(snap);
+			if (receipt.outcome != soma::ActionOutcome::Verified ||
+			    receipt.evidence != soma::EvidenceKind::SettingsReadback || !receipt.verified() ||
+			    receipt.name() != "verified" ||
+			    receipt.toJson().value("evidence").toString() != "settings-readback")
+				return 136;
+			if (soma::action_outcome_from("submitted; readback not verified") !=
+				    soma::ActionOutcome::Unverified ||
+			    soma::action_outcome_from("stale") != soma::ActionOutcome::Stale ||
+			    soma::action_outcome_from("no proposal") != soma::ActionOutcome::None ||
+			    soma::action_outcome_from("already satisfied") != soma::ActionOutcome::AlreadySatisfied ||
+			    soma::action_outcome_from("unknown failure") != soma::ActionOutcome::Failed ||
+			    soma::receipt_for_legacy("submitted; readback not verified").verified() ||
+			    soma::receipt_for_legacy("submitted; readback not verified").outcome !=
+				    soma::ActionOutcome::Unverified)
+				return 138;
+			auto restorePlan = QString(
+				R"({"op":"set_plugin_property","target":"a1","value":{"key":"gain","before":1.0,"after":1.5}})");
 			soma::ActionReview restore;
-			if(!restore.prepare(restorePlan,snap,false,true)||restore.apply(snap)!="verified")return 137;
+			if (!restore.prepare(restorePlan, snap, false, true) || restore.apply(snap) != "verified")
+				return 137;
 		}
-		auto *settings=obs_source_get_settings(source);
-		const bool changed=obs_data_get_double(settings,"gain")==1.5&&!obs_data_get_bool(settings,"bypass");
+		auto *settings = obs_source_get_settings(source);
+		const bool changed = obs_data_get_double(settings, "gain") == 1.5 &&
+				     !obs_data_get_bool(settings, "bypass");
 		obs_data_release(settings);
-		if(!changed||editor.prepare(plan,snap,false,true))return 125;
-		const auto invalid=QString(R"({"op":"set_plugin_property","target":"a1","value":{"key":"gain","before":1.5,"after":3}})");
-		if(editor.prepare(invalid,snap,false,true))return 126;
-		const auto color=QString(R"({"op":"set_plugin_property","target":"a1","value":{"key":"tint","before":"#203040FF","after":"#12345680"}})");
-		if(!editor.prepare(color,snap,false,true)||editor.apply(snap)!="verified")return 127;
-		settings=obs_source_get_settings(source);
-		const bool tinted=obs_data_get_int(settings,"tint")==0x80563412;
+		if (!changed || editor.prepare(plan, snap, false, true))
+			return 125;
+		const auto invalid = QString(
+			R"({"op":"set_plugin_property","target":"a1","value":{"key":"gain","before":1.5,"after":3}})");
+		if (editor.prepare(invalid, snap, false, true))
+			return 126;
+		const auto color = QString(
+			R"({"op":"set_plugin_property","target":"a1","value":{"key":"tint","before":"#203040FF","after":"#12345680"}})");
+		if (!editor.prepare(color, snap, false, true) || editor.apply(snap) != "verified")
+			return 127;
+		settings = obs_source_get_settings(source);
+		const bool tinted = obs_data_get_int(settings, "tint") == 0x80563412;
 		obs_data_release(settings);
-		if(!tinted)return 128;
-		if(editor.prepare(QString(R"({"op":"set_plugin_property","target":"a1","value":{"key":"tint","before":"#12345680","after":"#XYZ"}})"),snap,false,true))return 129;
-		for(const auto &bad:{"disabled","invented","/tmp/private.txt"}){
-			const auto edit=QJsonObject{{"op","set_plugin_property"},{"target","a1"},{"value",QJsonObject{{"key","mode"},{"before","smooth"},{"after",bad}}}};
-			if(editor.prepare(QString::fromUtf8(QJsonDocument(edit).toJson(QJsonDocument::Compact)),snap,false,true))return 130;
+		if (!tinted)
+			return 128;
+		if (editor.prepare(
+			    QString(R"({"op":"set_plugin_property","target":"a1","value":{"key":"tint","before":"#12345680","after":"#XYZ"}})"),
+			    snap, false, true))
+			return 129;
+		for (const auto &bad : {"disabled", "invented", "/tmp/private.txt"}) {
+			const auto edit = QJsonObject{
+				{"op", "set_plugin_property"},
+				{"target", "a1"},
+				{"value", QJsonObject{{"key", "mode"}, {"before", "smooth"}, {"after", bad}}}};
+			if (editor.prepare(QString::fromUtf8(QJsonDocument(edit).toJson(QJsonDocument::Compact)), snap,
+					   false, true))
+				return 130;
 		}
-		const auto mode=QString(R"({"op":"set_plugin_property","target":"a1","value":{"key":"mode","before":"smooth","after":"sharp"}})");
-		if(!editor.prepare(mode,snap,false,true)||editor.apply(snap)!="verified")return 131;
-		settings=obs_source_get_settings(source);
-		const bool selected=QString::fromUtf8(obs_data_get_string(settings,"mode"))=="sharp";
+		const auto mode = QString(
+			R"({"op":"set_plugin_property","target":"a1","value":{"key":"mode","before":"smooth","after":"sharp"}})");
+		if (!editor.prepare(mode, snap, false, true) || editor.apply(snap) != "verified")
+			return 131;
+		settings = obs_source_get_settings(source);
+		const bool selected = QString::fromUtf8(obs_data_get_string(settings, "mode")) == "sharp";
 		obs_data_release(settings);
-		if(!selected||editor.prepare(mode,snap,false,true))return 132;
-
-
+		if (!selected || editor.prepare(mode, snap, false, true))
+			return 132;
 	}
 
 	if (schema.size() != 2)
@@ -162,43 +203,78 @@ int main(int argc, char **argv)
 					    {"message", QJsonObject{{"role", "assistant"}, {"tool_calls", calls}}}}}}};
 	};
 	{
-		auto snap=catalog;snap.collection="visual-fixture";
-		int saved=0;
-		snap.visual.catalog={{"target","v1"},{"source","Fixture image"},{"region",QJsonArray{2,3,16,12}},{"modes",QJsonArray{"color","pattern"}}};
-		snap.visual.token="capture-1";
-		snap.visual.commit=[&](const QJsonObject &value){++saved;return value.value("name")=="Red result"?QString("verified"):QString("invalid");};
-		auto tools=QJsonArray{soma::visual_watcher_tool(snap.visual.catalog)};
-		const auto args=QString(R"({"target":"v1","value":{"name":"Red result","mode":"color","enter":95,"leave":85,"confirm":3}})");
-		const auto parsed=soma::decode_action_calls(mutate("create_visual_watcher",args),tools,true);
+		auto snap = catalog;
+		snap.collection = "visual-fixture";
+		int saved = 0;
+		snap.visual.catalog = {{"target", "v1"},
+				       {"source", "Fixture image"},
+				       {"region", QJsonArray{2, 3, 16, 12}},
+				       {"modes", QJsonArray{"color", "pattern"}}};
+		snap.visual.token = "capture-1";
+		snap.visual.commit = [&](const QJsonObject &value) {
+			++saved;
+			return value.value("name") == "Red result" ? QString("verified") : QString("invalid");
+		};
+		auto tools = QJsonArray{soma::visual_watcher_tool(snap.visual.catalog)};
+		const auto args = QString(
+			R"({"target":"v1","value":{"name":"Red result","mode":"color","enter":95,"leave":85,"confirm":3}})");
+		const auto parsed = soma::decode_action_calls(mutate("create_visual_watcher", args), tools, true);
 		soma::WorkflowReview visual;
-		if(parsed.isEmpty()||visual.prepare(parsed,snap,true,false)||!visual.prepare(parsed,snap,true,true)||!visual.recipe().isEmpty()||saved)return 230;
-		auto stale=snap;stale.visual.token="capture-2";
-		if(visual.apply(stale)!="stale"||saved||!visual.prepare(parsed,snap,true,true))return 231;
-		if(visual.apply(snap)!="verified"||saved!=1||visual.pending())return 232;
-		if(!soma::decode_action_calls(mutate("create_visual_watcher",args,"tool_calls",2),tools,true).isEmpty())return 233;
-		auto bad=args;bad.replace("color","search");
-		if(!soma::decode_action_calls(mutate("create_visual_watcher",bad),tools,true).isEmpty())return 234;
-		bad=args;bad.replace("85","99");
-		if(!soma::decode_action_calls(mutate("create_visual_watcher",bad),tools,true).isEmpty())return 235;
-		if(!soma::action_prompt("Watch this",snap,true,true,{}, {},true).contains("Fixture image"))return 236;
+		if (parsed.isEmpty() || visual.prepare(parsed, snap, true, false) ||
+		    !visual.prepare(parsed, snap, true, true) || !visual.recipe().isEmpty() || saved)
+			return 230;
+		auto stale = snap;
+		stale.visual.token = "capture-2";
+		if (visual.apply(stale) != "stale" || saved || !visual.prepare(parsed, snap, true, true))
+			return 231;
+		if (visual.apply(snap) != "verified" || saved != 1 || visual.pending())
+			return 232;
+		if (!soma::decode_action_calls(mutate("create_visual_watcher", args, "tool_calls", 2), tools, true)
+			     .isEmpty())
+			return 233;
+		auto bad = args;
+		bad.replace("color", "search");
+		if (!soma::decode_action_calls(mutate("create_visual_watcher", bad), tools, true).isEmpty())
+			return 234;
+		bad = args;
+		bad.replace("85", "99");
+		if (!soma::decode_action_calls(mutate("create_visual_watcher", bad), tools, true).isEmpty())
+			return 235;
+		if (!soma::action_prompt("Watch this", snap, true, true, {}, {}, true).contains("Fixture image"))
+			return 236;
 	}
 	{
-		auto snap=catalog;snap.collection="filter-fixture";
-		auto tools=soma::registered_filter_tools(snap);
-		auto call=mutate("add_registered_filter",R"({"target":"a1","value":{"type":"soma.filter.fixture","name":"New fixture filter"}})");
-		auto parsed=soma::decode_action_calls(call,tools,true);
+		auto snap = catalog;
+		snap.collection = "filter-fixture";
+		auto tools = soma::registered_filter_tools(snap);
+		auto call =
+			mutate("add_registered_filter",
+			       R"({"target":"a1","value":{"type":"soma.filter.fixture","name":"New fixture filter"}})");
+		auto parsed = soma::decode_action_calls(call, tools, true);
 		soma::WorkflowReview work;
-		if(parsed.isEmpty()||work.prepare(parsed,snap,true)||!work.prepare(parsed,snap,true,true)||!work.recipe().isEmpty())return 140;
-		if(obs_source_get_filter_by_name(source,"New fixture filter"))return 141;
-		auto stale=snap;stale.collection="other";
-		if(work.apply(stale)!="stale"||!work.prepare(parsed,snap,true,true))return 142;
-		if(work.apply(snap)!="verified")return 143;
-		auto *filter=obs_source_get_filter_by_name(source,"New fixture filter");
-		if(!filter||QString::fromUtf8(obs_source_get_id(filter))!="soma.filter.fixture"||obs_filter_get_parent(filter)!=source)return 144;
-		if(work.prepare(parsed,snap,true,true))return 145;
-		obs_source_filter_remove(source,filter);obs_source_release(filter);
-		auto bad=mutate("add_registered_filter",R"({"target":"a1","value":{"type":"soma.video.fixture","name":"Wrong kind"}})");
-		if(!soma::decode_action_calls(bad,tools,true).isEmpty())return 146;
+		if (parsed.isEmpty() || work.prepare(parsed, snap, true) || !work.prepare(parsed, snap, true, true) ||
+		    !work.recipe().isEmpty())
+			return 140;
+		if (obs_source_get_filter_by_name(source, "New fixture filter"))
+			return 141;
+		auto stale = snap;
+		stale.collection = "other";
+		if (work.apply(stale) != "stale" || !work.prepare(parsed, snap, true, true))
+			return 142;
+		if (work.apply(snap) != "verified")
+			return 143;
+		auto *filter = obs_source_get_filter_by_name(source, "New fixture filter");
+		if (!filter || QString::fromUtf8(obs_source_get_id(filter)) != "soma.filter.fixture" ||
+		    obs_filter_get_parent(filter) != source)
+			return 144;
+		if (work.prepare(parsed, snap, true, true))
+			return 145;
+		obs_source_filter_remove(source, filter);
+		obs_source_release(filter);
+		auto bad = mutate("add_registered_filter",
+				  R"({"target":"a1","value":{"type":"soma.video.fixture","name":"Wrong kind"}})");
+		if (!soma::decode_action_calls(bad, tools, true).isEmpty())
+			return 146;
 	}
 	if (!soma::decode_action_calls(mutate("set_input_mute", R"({"target":"a1","value":true})"), schema, false)
 		     .size() ||
@@ -220,74 +296,124 @@ int main(int argc, char **argv)
 		SOMA_TEST_FAIL(84);
 	review.clear();
 	{
-		auto construction=soma::construction_tool_schema(2,{"color","text","existing"});
-		auto media=soma::construction_tool_schema(2,{"browser","streaming_media"});
-		auto link=mutate("add_scene_layers",R"({"target":"s1","value":{"layers":[{"kind":"streaming_media","name":"Video","url":"https://www.youtube.com/watch?v=aqz-KE-bpKQ","x":0,"y":0}]}})");
-		if(soma::decode_action_calls(link,media,true).isEmpty()||!soma::decode_action_calls(link,construction,true).isEmpty())return 116;
-		auto page=mutate("add_scene_layers",R"({"target":"s1","value":{"layers":[{"kind":"browser","name":"Web","url":"https://www.youtube.com/embed/aqz-KE-bpKQ","width":1280,"height":720,"x":0,"y":0}]}})");
-		if(soma::decode_action_calls(page,media,true).isEmpty())return 117;
-		for(const auto &bad:{"file:///etc/passwd","https://127.0.0.1/admin","https://user:password@example.com","https://youtube.com.evil.invalid/watch?v=aqz-KE-bpKQ"}){
-			auto v=QJsonObject{{"kind","streaming_media"},{"name","Video"},{"url",bad},{"x",0},{"y",0}};
-			auto json=QString::fromUtf8(QJsonDocument(QJsonObject{{"target","s1"},{"value",QJsonObject{{"layers",QJsonArray{v}}}}}).toJson(QJsonDocument::Compact));
-			if(!soma::decode_action_calls(mutate("add_scene_layers",json),media,true).isEmpty())return 118;
+		auto construction = soma::construction_tool_schema(2, {"color", "text", "existing"});
+		auto media = soma::construction_tool_schema(2, {"browser", "streaming_media"});
+		auto link = mutate(
+			"add_scene_layers",
+			R"({"target":"s1","value":{"layers":[{"kind":"streaming_media","name":"Video","url":"https://www.youtube.com/watch?v=aqz-KE-bpKQ","x":0,"y":0}]}})");
+		if (soma::decode_action_calls(link, media, true).isEmpty() ||
+		    !soma::decode_action_calls(link, construction, true).isEmpty())
+			return 116;
+		auto page = mutate(
+			"add_scene_layers",
+			R"({"target":"s1","value":{"layers":[{"kind":"browser","name":"Web","url":"https://www.youtube.com/embed/aqz-KE-bpKQ","width":1280,"height":720,"x":0,"y":0}]}})");
+		if (soma::decode_action_calls(page, media, true).isEmpty())
+			return 117;
+		for (const auto &bad :
+		     {"file:///etc/passwd", "https://127.0.0.1/admin", "https://user:password@example.com",
+		      "https://youtube.com.evil.invalid/watch?v=aqz-KE-bpKQ"}) {
+			auto v = QJsonObject{{"kind", "streaming_media"},
+					     {"name", "Video"},
+					     {"url", bad},
+					     {"x", 0},
+					     {"y", 0}};
+			auto json = QString::fromUtf8(
+				QJsonDocument(QJsonObject{{"target", "s1"},
+							  {"value", QJsonObject{{"layers", QJsonArray{v}}}}})
+					.toJson(QJsonDocument::Compact));
+			if (!soma::decode_action_calls(mutate("add_scene_layers", json), media, true).isEmpty())
+				return 118;
 		}
-		if(soma::youtube_video_url("https://youtu.be/aqz-KE-bpKQ")!="https://www.youtube.com/watch?v=aqz-KE-bpKQ"||
-		   soma::youtube_video_url("https://www.youtube.com/results?search_query=music")!="")return 119;
-		const auto shader=soma::shader_tool_schema(2,{"shaderfilter","hypershader"});
-		auto effect=mutate("create_shader_filter",R"({"target":"i1","value":{"engine":"shaderfilter","name":"Tint","code":"float4 mainImage(VertData v_in) : TARGET { return image.Sample(textureSampler, v_in.uv); }"}})");
-		if(soma::decode_action_calls(effect,shader,true).isEmpty()||!soma::decode_action_calls(effect,construction,true).isEmpty())return 120;
-		if(!soma::decode_action_calls(mutate("create_shader_filter",R"({"target":"i1","value":{"engine":"shaderfilter","name":"Tint","code":"#include \"/etc/passwd\""}})"),shader,true).isEmpty())return 121;
+		if (soma::youtube_video_url("https://youtu.be/aqz-KE-bpKQ") !=
+			    "https://www.youtube.com/watch?v=aqz-KE-bpKQ" ||
+		    soma::youtube_video_url("https://www.youtube.com/results?search_query=music") != "")
+			return 119;
+		const auto shader = soma::shader_tool_schema(2, {"shaderfilter", "hypershader"});
+		auto effect = mutate(
+			"create_shader_filter",
+			R"({"target":"i1","value":{"engine":"shaderfilter","name":"Tint","code":"float4 mainImage(VertData v_in) : TARGET { return image.Sample(textureSampler, v_in.uv); }"}})");
+		if (soma::decode_action_calls(effect, shader, true).isEmpty() ||
+		    !soma::decode_action_calls(effect, construction, true).isEmpty())
+			return 120;
+		if (!soma::decode_action_calls(
+			     mutate("create_shader_filter",
+				    R"({"target":"i1","value":{"engine":"shaderfilter","name":"Tint","code":"#include \"/etc/passwd\""}})"),
+			     shader, true)
+			     .isEmpty())
+			return 121;
 
-		auto request=mutate("create_scene",R"({"target":"collection","value":{"name":"Starting Soon","layers":[{"kind":"color","name":"Background","color":"#203040","width":1920,"height":1080,"x":0,"y":0},{"kind":"text","name":"Title","text":"Starting Soon","font_size":64,"x":100,"y":80}]}})");
-		const auto proposal=soma::decode_action_calls(request,construction,true);
-		if(proposal.isEmpty()||!proposal.contains("Starting Soon"))return 110;
-		for(const auto &bad:{
-			mutate("create_scene",R"({"target":"collection","value":{"name":"A","layers":[{"kind":"color","name":"B","color":"#XYZ","width":1920,"height":1080,"x":0,"y":0}]}})"),
-			mutate("create_scene",R"({"target":"collection","value":{"name":"A","layers":[{"kind":"browser","name":"B","x":0,"y":0}]}})"),
-			mutate("add_scene_layers",R"({"target":"s9","value":{"layers":[{"kind":"existing","name":"Fixture microphone","x":0,"y":0}]}})"),
-			mutate("create_scene",R"({"target":"collection","value":{"name":"A","layers":[]}})","tool_calls",2)})
-			if(!soma::decode_action_calls(bad,construction,true).isEmpty())return 111;
-		auto reuse=mutate("create_scene",R"({"target":"collection","value":{"name":"Build fixture","layers":[{"kind":"existing","name":"Fixture microphone","x":12,"y":24}]}})");
-		auto snap=soma::action_snapshot(inventory,{},{});
-		snap.collection="construction-fixture";
-		const auto build=soma::decode_action_calls(reuse,construction,true);
+		auto request = mutate(
+			"create_scene",
+			R"({"target":"collection","value":{"name":"Starting Soon","layers":[{"kind":"color","name":"Background","color":"#203040","width":1920,"height":1080,"x":0,"y":0},{"kind":"text","name":"Title","text":"Starting Soon","font_size":64,"x":100,"y":80}]}})");
+		const auto proposal = soma::decode_action_calls(request, construction, true);
+		if (proposal.isEmpty() || !proposal.contains("Starting Soon"))
+			return 110;
+		for (const auto &bad :
+		     {mutate("create_scene",
+			     R"({"target":"collection","value":{"name":"A","layers":[{"kind":"color","name":"B","color":"#XYZ","width":1920,"height":1080,"x":0,"y":0}]}})"),
+		      mutate("create_scene",
+			     R"({"target":"collection","value":{"name":"A","layers":[{"kind":"browser","name":"B","x":0,"y":0}]}})"),
+		      mutate("add_scene_layers",
+			     R"({"target":"s9","value":{"layers":[{"kind":"existing","name":"Fixture microphone","x":0,"y":0}]}})"),
+		      mutate("create_scene", R"({"target":"collection","value":{"name":"A","layers":[]}})",
+			     "tool_calls", 2)})
+			if (!soma::decode_action_calls(bad, construction, true).isEmpty())
+				return 111;
+		auto reuse = mutate(
+			"create_scene",
+			R"({"target":"collection","value":{"name":"Build fixture","layers":[{"kind":"existing","name":"Fixture microphone","x":12,"y":24}]}})");
+		auto snap = soma::action_snapshot(inventory, {}, {});
+		snap.collection = "construction-fixture";
+		const auto build = soma::decode_action_calls(reuse, construction, true);
 		soma::WorkflowReview work;
-		if(work.prepare(build,snap,true)||!work.prepare(build,snap,true,true)||!work.recipe().isEmpty()||
-		   obs_get_source_by_name("Build fixture"))return 112;
-		auto stale=snap;stale.collection="different";
-		if(work.apply(stale)!="stale")return 113;
-		if(!work.prepare(build,snap,true,true))return 114;
-		auto *collision=obs_source_create(info.id,"Build fixture",nullptr,nullptr);
-		if(!collision||work.apply(snap)!="stale")return 115;
+		if (work.prepare(build, snap, true) || !work.prepare(build, snap, true, true) ||
+		    !work.recipe().isEmpty() || obs_get_source_by_name("Build fixture"))
+			return 112;
+		auto stale = snap;
+		stale.collection = "different";
+		if (work.apply(stale) != "stale")
+			return 113;
+		if (!work.prepare(build, snap, true, true))
+			return 114;
+		auto *collision = obs_source_create(info.id, "Build fixture", nullptr, nullptr);
+		if (!collision || work.apply(snap) != "stale")
+			return 115;
 		obs_source_release(collision);
 	}
 	// Optional real external provider qualification. No managed process or
 	// network fallback; test against an already-running local model server.
 	if (argc == 4 && QString::fromUtf8(argv[1]) == "--external") {
-		const auto port=QString::fromUtf8(argv[2]).toUShort();
-		const auto model=QString::fromUtf8(argv[3]);
+		const auto port = QString::fromUtf8(argv[2]).toUShort();
+		const auto model = QString::fromUtf8(argv[3]);
 		soma::LlamaClient client;
-		const auto snapshot=soma::action_snapshot(inventory, {}, {});
-		QString answer,error;
-		bool done=false;
-		const auto prompt=soma::action_prompt("Mute Fixture microphone",snapshot,false,true);
-		const bool submitted=client.chatActionTools(port,model,prompt,soma::action_tools(snapshot),false,
-			[&](QString text,QString failure){answer=text;error=failure;done=true;},{},1536);
+		const auto snapshot = soma::action_snapshot(inventory, {}, {});
+		QString answer, error;
+		bool done = false;
+		const auto prompt = soma::action_prompt("Mute Fixture microphone", snapshot, false, true);
+		const bool submitted = client.chatActionTools(
+			port, model, prompt, soma::action_tools(snapshot), false,
+			[&](QString text, QString failure) {
+				answer = text;
+				error = failure;
+				done = true;
+			},
+			{}, 1536);
 		QElapsedTimer clock;
 		clock.start();
-		while(submitted&&!done&&clock.elapsed()<95000){
+		while (submitted && !done && clock.elapsed() < 95000) {
 			QEventLoop loop;
-			QTimer::singleShot(25,&loop,&QEventLoop::quit);
+			QTimer::singleShot(25, &loop, &QEventLoop::quit);
 			loop.exec();
 		}
-		const bool ok=submitted&&done&&error.isEmpty()&&review.prepare(answer,snapshot)&&
-			review.description()=="Mute Fixture microphone"&&!obs_source_muted(source)&&
-			review.apply(snapshot)=="verified"&&obs_source_muted(source);
-		fprintf(stderr,"Actual external provider: %s / %s; verified=%d\n",qPrintable(answer),qPrintable(error),ok);
+		const bool ok = submitted && done && error.isEmpty() && review.prepare(answer, snapshot) &&
+				review.description() == "Mute Fixture microphone" && !obs_source_muted(source) &&
+				review.apply(snapshot) == "verified" && obs_source_muted(source);
+		fprintf(stderr, "Actual external provider: %s / %s; verified=%d\n", qPrintable(answer),
+			qPrintable(error), ok);
 		obs_source_release(priv);
 		obs_source_release(source);
 		obs_shutdown();
-		return ok?0:92;
+		return ok ? 0 : 92;
 	}
 	if (argc == 3 || argc == 4) {
 		const bool withSkills = argc == 4 && QString::fromUtf8(argv[3]) == "native-skills";
@@ -619,36 +745,36 @@ int main(int argc, char **argv)
 		return QString(R"({"op":"set_scene_item_transform","target":"i1","value":%1})").arg(value);
 	};
 	if (!review.prepare(cropAction(R"({"crop":[12,24,36,48]})"), layout) ||
-	    !review.description().contains("12,24,36,48") ||
-	    !soma::valid_recipe(QJsonArray{review.recipe()}))
+	    !review.description().contains("12,24,36,48") || !soma::valid_recipe(QJsonArray{review.recipe()}))
 		SOMA_TEST_FAIL(102);
-	for (const auto &bad : {R"({"crop":[0,0,639,0]})", R"({"crop":[640,0,0,0]})",
-				R"({"crop":[0,0,0,480]})", R"({"crop":[1,2,3]})",
-				R"({"crop":[1,2,3,4.5]})", R"({"crop":[-1,0,0,0]})"})
+	for (const auto &bad : {R"({"crop":[0,0,639,0]})", R"({"crop":[640,0,0,0]})", R"({"crop":[0,0,0,480]})",
+				R"({"crop":[1,2,3]})", R"({"crop":[1,2,3,4.5]})", R"({"crop":[-1,0,0,0]})"})
 		if (review.prepare(cropAction(bad), layout))
 			SOMA_TEST_FAIL(103);
-	for (int anchor : {0,1,2,4,5,6,8,9,10}) {
+	for (int anchor : {0, 1, 2, 4, 5, 6, 8, 9, 10}) {
 		if (!review.prepare(cropAction(QString(R"({"alignment":%1,"x":400,"y":300})").arg(anchor)), layout) ||
-		    !soma::valid_recipe(QJsonArray{review.recipe()}) ||
-		    !review.description().contains("Anchor"))
+		    !soma::valid_recipe(QJsonArray{review.recipe()}) || !review.description().contains("Anchor"))
 			SOMA_TEST_FAIL(106);
 	}
-	for (const auto &bad : {R"({"alignment":3})",R"({"alignment":12})",R"({"alignment":1.5})",
-				R"({"alignment":"center"})",R"({"alignment":-1})"})
-		if (review.prepare(cropAction(bad),layout))
+	for (const auto &bad : {R"({"alignment":3})", R"({"alignment":12})", R"({"alignment":1.5})",
+				R"({"alignment":"center"})", R"({"alignment":-1})"})
+		if (review.prepare(cropAction(bad), layout))
 			SOMA_TEST_FAIL(107);
 	auto tools = soma::action_tools(layout);
 	auto nativeAnchor = soma::decode_action_calls(
-		mutate("set_scene_item_transform", R"({"target":"i1","value":{"alignment":10,"x":640,"y":480}})"),tools,false);
-	if (nativeAnchor.isEmpty() || !review.prepare(nativeAnchor,layout) ||
+		mutate("set_scene_item_transform", R"({"target":"i1","value":{"alignment":10,"x":640,"y":480}})"),
+		tools, false);
+	if (nativeAnchor.isEmpty() || !review.prepare(nativeAnchor, layout) ||
 	    !review.description().contains("Bottom right"))
 		SOMA_TEST_FAIL(108);
 	auto nativeCrop = soma::decode_action_calls(
 		mutate("set_scene_item_transform", R"({"target":"i1","value":{"crop":[12,24,36,48]}})"), tools, false);
 	if (nativeCrop.isEmpty() || !review.prepare(nativeCrop, layout))
 		SOMA_TEST_FAIL(104);
-	auto desired = soma::requested_transform(layout.items[0].transform, QJsonObject{{"crop", QJsonArray{12,24,36,48}}});
-	if (desired.value("crop") != QJsonArray{12,24,36,48} || desired.value("alignment") != 5 || desired.value("scale_x") != 1)
+	auto desired =
+		soma::requested_transform(layout.items[0].transform, QJsonObject{{"crop", QJsonArray{12, 24, 36, 48}}});
+	if (desired.value("crop") != QJsonArray{12, 24, 36, 48} || desired.value("alignment") != 5 ||
+	    desired.value("scale_x") != 1)
 		SOMA_TEST_FAIL(105);
 	auto nativeMove = soma::decode_action_calls(
 		mutate("set_scene_item_transform", R"({"target":"i1","value":{"x":10,"y":20}})"), tools, false);

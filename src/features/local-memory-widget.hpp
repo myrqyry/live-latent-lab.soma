@@ -43,7 +43,8 @@ public:
 		source_ = new QLineEdit(this);
 		source_->setPlaceholderText("Source / provenance");
 		source_->setText("Manual entry");
-		source_->setToolTip("Editable provenance saved with the note. Manual entry does not imply an external source.");
+		source_->setToolTip(
+			"Editable provenance saved with the note. Manual entry does not imply an external source.");
 		source_->setObjectName("soma-local-index-source");
 		layout->addWidget(source_);
 		input_ = new QPlainTextEdit(this);
@@ -223,10 +224,11 @@ private:
 		const bool idle = binding.usable() && !runtime_->embeddingBusy();
 		const auto target = runtime_->embeddingModel().target();
 		bind_->setEnabled(runtime_->active() && !binding.busy() && target && !runtime_->embeddingBusy());
-		bind_->setToolTip(binding.busy() ? "Wait for artifact verification." :
-			!target ? "Start an embedding profile above or configure one in Models." :
-			runtime_->embeddingBusy() ? "Wait for the current embedding request." :
-			"Verify the running model artifacts and explicitly bind its local index.");
+		bind_->setToolTip(binding.busy() ? "Wait for artifact verification."
+				  : !target      ? "Start an embedding profile above or configure one in Models."
+				  : runtime_->embeddingBusy()
+					  ? "Wait for the current embedding request."
+					  : "Verify the running model artifacts and explicitly bind its local index.");
 		store_->setEnabled(idle);
 		search_->setEnabled(idle);
 		media_->setEnabled(idle && target && target->projectorConfigured);

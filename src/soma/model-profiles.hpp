@@ -95,7 +95,8 @@ public:
 	};
 	explicit ModelProfiles(QString file = {}, bool preview = false) : file_(std::move(file)), preview_(preview) {}
 	// Plugin-owned writable library; never use the current working directory.
-	QString browseDirectory(bool runtime = false) const {
+	QString browseDirectory(bool runtime = false) const
+	{
 		if (file_.isEmpty() || !QDir::isAbsolutePath(file_))
 			return {};
 		const auto path = QFileInfo(file_).absolutePath() + (runtime ? "/runtimes" : "/models");
@@ -162,7 +163,8 @@ public:
 				return fail("Invalid profile record; file preserved.");
 			next.append({name, cfg});
 		}
-		std::array<QString, 2> last{obj.value("last_generation").toString(), obj.value("last_embedding").toString()};
+		std::array<QString, 2> last{obj.value("last_generation").toString(),
+					    obj.value("last_embedding").toString()};
 		for (int i = 0; i < 2; ++i)
 			if (!hasRole(next, last[i], i == 1))
 				last[i].clear();
@@ -247,11 +249,19 @@ private:
 						{"mtp_draft", c.mtpDraftPath},
 						{"image_max_tokens", c.imageMaxTokens}});
 		}
-		const auto data = QJsonDocument(QJsonObject{{"version", 1}, {"profiles", rows},
-			{"last_generation", last[0]}, {"last_embedding", last[1]}}).toJson();
+		const auto data = QJsonDocument(QJsonObject{{"version", 1},
+							    {"profiles", rows},
+							    {"last_generation", last[0]},
+							    {"last_embedding", last[1]}})
+					  .toJson();
 		if (data.size() > 262144)
 			return fail("Profile file limit reached.");
-		if (preview_) { rows_ = next; last_ = last; error_.clear(); return true; }
+		if (preview_) {
+			rows_ = next;
+			last_ = last;
+			error_.clear();
+			return true;
+		}
 		if (!QDir().mkpath(QFileInfo(file_).absolutePath()))
 			return fail("Cannot create bounded profile file.");
 		QLockFile lock(file_ + ".lock");

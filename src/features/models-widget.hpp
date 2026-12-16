@@ -33,7 +33,7 @@ public:
 		profileToggle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
 		auto *profilePanel = new QWidget(this);
 		auto *profileLayout = new QVBoxLayout(profilePanel);
-		profileLayout->setContentsMargins(0,0,0,0);
+		profileLayout->setContentsMargins(0, 0, 0, 0);
 		auto *profiles = new QComboBox(profilePanel);
 		profiles->setObjectName("soma-profile-list");
 		profileLayout->addWidget(profiles);
@@ -83,7 +83,9 @@ public:
 			row->addWidget(browse);
 			form->addRow(label, row);
 			connect(browse, &QPushButton::clicked, this, [this, edit, label, filter, runtimeFile] {
-				const auto start = edit->text().isEmpty() ? runtime_->profiles().browseDirectory(runtimeFile) : edit->text();
+				const auto start = edit->text().isEmpty()
+							   ? runtime_->profiles().browseDirectory(runtimeFile)
+							   : edit->text();
 				auto file = QFileDialog::getOpenFileName(this, label, start, filter);
 				if (!file.isEmpty() && edit->isEnabled())
 					edit->setText(file);
@@ -238,7 +240,10 @@ public:
 		connect(discover, &QPushButton::clicked, this, [=] {
 			const auto selected = QFileDialog::getExistingDirectory(
 				this, "Choose a local model directory",
-				folder->text().isEmpty() ? (model->text().isEmpty() ? runtime_->profiles().browseDirectory() : QFileInfo(model->text()).absolutePath()) : folder->text());
+				folder->text().isEmpty()
+					? (model->text().isEmpty() ? runtime_->profiles().browseDirectory()
+								   : QFileInfo(model->text()).absolutePath())
+					: folder->text());
 			if (!selected.isEmpty() && model->isEnabled()) {
 				folder->setText(selected);
 				runScan();
@@ -274,15 +279,15 @@ public:
 		device->setToolTip(
 			"GPU offload requests 999 layers; actual backend and memory support depend on the selected llama-server. No automatic CPU fallback.");
 		basicForm->addRow("Device", device);
-		layout->insertWidget(4,profileToggle);
-		layout->insertWidget(5,profilePanel);
-		connect(profileToggle,&QToolButton::toggled,this,[=](bool shown){
+		layout->insertWidget(4, profileToggle);
+		layout->insertWidget(5, profilePanel);
+		connect(profileToggle, &QToolButton::toggled, this, [=](bool shown) {
 			profilePanel->setVisible(shown);
-			profileToggle->setArrowType(shown?Qt::DownArrow:Qt::RightArrow);
+			profileToggle->setArrowType(shown ? Qt::DownArrow : Qt::RightArrow);
 		});
-		const bool hasProfiles=!runtime_->profiles().rows().empty();
+		const bool hasProfiles = !runtime_->profiles().rows().empty();
 		profileToggle->setChecked(hasProfiles);
-		profileToggle->setArrowType(hasProfiles?Qt::DownArrow:Qt::RightArrow);
+		profileToggle->setArrowType(hasProfiles ? Qt::DownArrow : Qt::RightArrow);
 		profilePanel->setVisible(hasProfiles);
 		form = advancedForm;
 		auto *layers = spin("GPU layers (0 = CPU)", 0, 999, 0);
@@ -313,7 +318,8 @@ public:
 		advancedForm->addRow(noThinking);
 		auto *importCost = new QPushButton("Import measured GPU profile", this);
 		importCost->setObjectName("soma-import-cost-profile");
-		importCost->setToolTip("Import a local profiling receipt for the exact selected model. Matching starts preserve an additional 1024 MiB of GPU memory. Up to 32 exact configurations; repeat imports retain the highest observed allocation.");
+		importCost->setToolTip(
+			"Import a local profiling receipt for the exact selected model. Matching starts preserve an additional 1024 MiB of GPU memory. Up to 32 exact configurations; repeat imports retain the highest observed allocation.");
 		auto *clearCost = new QPushButton("Clear all GPU calibrations", this);
 		clearCost->setObjectName("soma-clear-cost-profile");
 		advancedForm->addRow(importCost);
@@ -331,7 +337,8 @@ public:
 		layout->addWidget(profileStatus);
 		auto *alternative = new QPushButton("Find measured alternatives", this);
 		alternative->setObjectName("soma-model-alternatives");
-		alternative->setToolTip("If the selected calibrated model exceeds the current GPU budget, offer measured lower-context or lower-offload configurations of the same model. Load settings only; Start remains explicit.");
+		alternative->setToolTip(
+			"If the selected calibrated model exceeds the current GPU budget, offer measured lower-context or lower-offload configurations of the same model. Load settings only; Start remains explicit.");
 		layout->addWidget(alternative);
 		layout->addWidget(stop);
 		auto *status = new QLabel(this);
@@ -356,15 +363,23 @@ public:
 				draft->text(),    imageBudget->value()};
 		};
 		connect(importCost, &QPushButton::clicked, this, [=] {
-			const auto path = QFileDialog::getOpenFileName(this, "Import measured model receipt", {}, "JSON (*.json)");
+			const auto path = QFileDialog::getOpenFileName(this, "Import measured model receipt", {},
+								       "JSON (*.json)");
 			if (path.isEmpty())
 				return;
 			const auto error = runtime_->importCostProfile(path, config());
-			profileStatus->setText(error.isEmpty() ? QString("%1 GPU calibration(s) retained.").arg(runtime_->costProfileCount()) + " Matching starts check measured memory plus 1024 MiB broadcast headroom." : error);
+			profileStatus->setText(
+				error.isEmpty()
+					? QString("%1 GPU calibration(s) retained.").arg(runtime_->costProfileCount()) +
+						  " Matching starts check measured memory plus 1024 MiB broadcast headroom."
+					: error);
 		});
 		connect(clearCost, &QPushButton::clicked, this, [=] {
-			if (QMessageBox::question(this, "Clear all GPU calibrations?", "Remove every saved measured GPU receipt?") == QMessageBox::Yes)
-				profileStatus->setText(runtime_->clearCostProfile() ? "GPU calibration library cleared." : "Could not clear GPU calibration library.");
+			if (QMessageBox::question(this, "Clear all GPU calibrations?",
+						  "Remove every saved measured GPU receipt?") == QMessageBox::Yes)
+				profileStatus->setText(runtime_->clearCostProfile()
+							       ? "GPU calibration library cleared."
+							       : "Could not clear GPU calibration library.");
 		});
 		// Each role has independent unsaved settings. Never silently reuse
 		// generation weights or GPU layers when switching to embeddings.
@@ -389,21 +404,27 @@ public:
 		connect(alternative, &QPushButton::clicked, this, [=] {
 			const auto options = runtime_->calibratedAlternatives(config());
 			if (options.isEmpty()) {
-				profileStatus->setText("No measured reduction available for a currently over-budget matching configuration. No settings changed.");
+				profileStatus->setText(
+					"No measured reduction available for a currently over-budget matching configuration. No settings changed.");
 				return;
 			}
 			QStringList labels;
 			for (const auto &option : options)
-				labels.append(QString("%1 context tokens · %2 requested GPU layers · %3 MiB observed (+1024 MiB reserve)")
-						      .arg(option.config.context).arg(option.config.gpuLayers).arg(option.sampledPeakMiB));
+				labels.append(
+					QString("%1 context tokens · %2 requested GPU layers · %3 MiB observed (+1024 MiB reserve)")
+						.arg(option.config.context)
+						.arg(option.config.gpuLayers)
+						.arg(option.sampledPeakMiB));
 			bool ok = false;
-			const auto chosen = QInputDialog::getItem(this, "Measured alternatives",
+			const auto chosen = QInputDialog::getItem(
+				this, "Measured alternatives",
 				"Load settings for the same model and runtime. Memory budget only; performance is not guaranteed.",
 				labels, 0, false, &ok);
 			const int index = labels.indexOf(chosen);
 			if (ok && index >= 0 && !runtime_->managed().running()) {
 				applyFields(options[index].config);
-				profileStatus->setText("Measured alternative loaded. Start rechecks the current budget.");
+				profileStatus->setText(
+					"Measured alternative loaded. Start rechecks the current budget.");
 			}
 		});
 		connect(role, &QComboBox::currentIndexChanged, this, [=](int next) {
@@ -452,8 +473,10 @@ public:
 				applyFields(c);
 				const bool remembered = runtime_->profiles().remember(name, c.embedding);
 				lastProfile->setEnabled(remembered);
-				profileStatus->setText(remembered ? "Profile loaded. Start is still explicit."
-					: "Profile loaded, but last-used preference could not be saved: " + runtime_->profiles().error());
+				profileStatus->setText(
+					remembered ? "Profile loaded. Start is still explicit."
+						   : "Profile loaded, but last-used preference could not be saved: " +
+							     runtime_->profiles().error());
 				break;
 			}
 		};
@@ -517,11 +540,15 @@ public:
 			refreshSuggestions();
 			const auto recent = runtime_->profiles().lastUsed(embedding);
 			lastProfile->setEnabled(!running && !recent.isEmpty());
-			lastProfile->setToolTip(recent.isEmpty() ? "No last-used profile for this role." : "Load " + recent + " without starting.");
-			const bool pathsSet=!binary->text().trimmed().isEmpty()&&!model->text().trimmed().isEmpty();
+			lastProfile->setToolTip(recent.isEmpty() ? "No last-used profile for this role."
+								 : "Load " + recent + " without starting.");
+			const bool pathsSet = !binary->text().trimmed().isEmpty() && !model->text().trimmed().isEmpty();
 			start->setEnabled(runtime_->active() && !running && pathsSet);
-			start->setToolTip(pathsSet?QString():"Select both a llama-server executable and a local GGUF model first.");
-			alternative->setEnabled(runtime_->active() && !running && !embedding && runtime_->hasCostProfile());
+			start->setToolTip(
+				pathsSet ? QString()
+					 : "Select both a llama-server executable and a local GGUF model first.");
+			alternative->setEnabled(runtime_->active() && !running && !embedding &&
+						runtime_->hasCostProfile());
 			stop->setEnabled(running);
 			status->setText("Generation: " + runtime_->managed().status() + "\n" +
 					runtime_->managed().mediaStatus() + "\n" + runtime_->managedCostStatus());
@@ -529,8 +556,8 @@ public:
 						 runtime_->embeddingModel().mediaStatus());
 		};
 		connect(role, &QComboBox::currentIndexChanged, this, [=] { sync(); });
-		connect(binary,&QLineEdit::textChanged,this,[=]{sync();});
-		connect(model,&QLineEdit::textChanged,this,[=]{sync();});
+		connect(binary, &QLineEdit::textChanged, this, [=] { sync(); });
+		connect(model, &QLineEdit::textChanged, this, [=] { sync(); });
 		connect(start, &QPushButton::clicked, this, [=] {
 			const bool accepted = runtime_->startManaged(config());
 			if (!accepted && !runtime_->modelAdmissionStatus().isEmpty())

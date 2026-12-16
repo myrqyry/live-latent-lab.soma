@@ -167,7 +167,11 @@ private:
 			QJsonDocument(QJsonObject{{"version", 1}, {"workflows", rows}}).toJson(QJsonDocument::Compact);
 		if (bytes.size() > 262144)
 			return fail("Workflow file limit reached.");
-		if (preview_) { rows_ = next; error_.clear(); return true; }
+		if (preview_) {
+			rows_ = next;
+			error_.clear();
+			return true;
+		}
 		if (!QDir().mkpath(QFileInfo(file_).absolutePath()))
 			return fail("Cannot create workflow storage.");
 		QLockFile lock(file_ + ".lock");

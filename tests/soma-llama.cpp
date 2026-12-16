@@ -11,18 +11,26 @@
 int main(int argc, char **argv)
 {
 	{
-		const auto imported=soma::import_transcript("1\n00:01:23,000 --> 00:01:26,000\n<b>boss fight</b> begins\n\n2\n00:02:15,000 --> 00:02:18,000\nVictory celebration", "srt");
-		if(!imported || imported->size()!=2 || imported->first()!="[01:23] boss fight begins" ||
-		   imported->last()!="[02:15] Victory celebration")return 81;
-		if(soma::import_transcript("invalid","vtt") || soma::import_transcript(QByteArray(1048577,'x'),"txt"))return 82;
-		const auto plain=soma::import_transcript("Untimed speech","txt");
-		if(!plain||plain->first()!="Untimed speech")return 83;
+		const auto imported = soma::import_transcript(
+			"1\n00:01:23,000 --> 00:01:26,000\n<b>boss fight</b> begins\n\n2\n00:02:15,000 --> 00:02:18,000\nVictory celebration",
+			"srt");
+		if (!imported || imported->size() != 2 || imported->first() != "[01:23] boss fight begins" ||
+		    imported->last() != "[02:15] Victory celebration")
+			return 81;
+		if (soma::import_transcript("invalid", "vtt") ||
+		    soma::import_transcript(QByteArray(1048577, 'x'), "txt"))
+			return 82;
+		const auto plain = soma::import_transcript("Untimed speech", "txt");
+		if (!plain || plain->first() != "Untimed speech")
+			return 83;
 		QStringList lines;
-		for(int i=0;i<100;i++)lines.append(QString("[%1:00] ordinary commentary ").arg(i)+QString(300,'a'));
+		for (int i = 0; i < 100; i++)
+			lines.append(QString("[%1:00] ordinary commentary ").arg(i) + QString(300, 'a'));
 		lines.append("[100:00] rare boss fight victory");
-		const auto excerpts=soma::retrieve_transcript(lines,"boss fight victory");
-		if(excerpts.isEmpty()||!excerpts.first().toString().contains("[100:00] rare boss fight victory")||
-		   excerpts.size()>4||QJsonDocument(excerpts).toJson(QJsonDocument::Compact).size()>6500)return 84;
+		const auto excerpts = soma::retrieve_transcript(lines, "boss fight victory");
+		if (excerpts.isEmpty() || !excerpts.first().toString().contains("[100:00] rare boss fight victory") ||
+		    excerpts.size() > 4 || QJsonDocument(excerpts).toJson(QJsonDocument::Compact).size() > 6500)
+			return 84;
 	}
 
 	QCoreApplication app(argc, argv);
@@ -102,56 +110,86 @@ int main(int argc, char **argv)
 	}
 	// The copilot must distinguish ordinary answers from reviewed tool
 	// proposals, and must not reinterpret JSON-looking answer text as tools.
-	const auto schema = soma::action_tool_schema(1,0,0,0);
+	const auto schema = soma::action_tool_schema(1, 0, 0, 0);
 	auto decode = [&](const QByteArray &body) {
-		return soma::decode_copilot_reply(QJsonDocument::fromJson(body).object(),schema,true);
+		return soma::decode_copilot_reply(QJsonDocument::fromJson(body).object(), schema, true);
 	};
-	auto plain=decode(R"({"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"{\"op\":\"set_input_mute\",\"target\":\"a1\",\"value\":true}"}}]})");
+	auto plain = decode(
+		R"({"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"{\"op\":\"set_input_mute\",\"target\":\"a1\",\"value\":true}"}}]})");
 	if (!plain || plain->value("text").toString().isEmpty() || plain->contains("proposal"))
 		return 71;
-	auto call=decode(R"({"choices":[{"finish_reason":"tool_calls","message":{"role":"assistant","tool_calls":[{"id":"1","type":"function","function":{"name":"set_input_mute","arguments":"{\"target\":\"a1\",\"value\":true}"}}]}}]})");
+	auto call = decode(
+		R"({"choices":[{"finish_reason":"tool_calls","message":{"role":"assistant","tool_calls":[{"id":"1","type":"function","function":{"name":"set_input_mute","arguments":"{\"target\":\"a1\",\"value\":true}"}}]}}]})");
 	if (!call || !call->value("proposal").isString() || call->contains("text"))
 		return 72;
-	for(const auto &bad : {
-		R"({"choices":[{"finish_reason":"length","message":{"role":"assistant","content":"unfinished"}}]})",
-		R"({"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"text","tool_calls":[{}]}}]})",
-		R"({"choices":[{"finish_reason":"tool_calls","message":{"role":"assistant","tool_calls":[{"id":"1","type":"function","function":{"name":"set_input_mute","arguments":"{\"target\":\"a9\",\"value\":true}"}}]}}]})"})
-		if(decode(bad))return 73;
+	for (const auto &bad :
+	     {R"({"choices":[{"finish_reason":"length","message":{"role":"assistant","content":"unfinished"}}]})",
+	      R"({"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"text","tool_calls":[{}]}}]})",
+	      R"({"choices":[{"finish_reason":"tool_calls","message":{"role":"assistant","tool_calls":[{"id":"1","type":"function","function":{"name":"set_input_mute","arguments":"{\"target\":\"a9\",\"value\":true}"}}]}}]})"})
+		if (decode(bad))
+			return 73;
 	{
-		auto senses=schema;
+		auto senses = schema;
 		senses.append(soma::perception_tool());
-		auto read=QJsonDocument::fromJson(R"({"choices":[{"finish_reason":"tool_calls","message":{"role":"assistant","tool_calls":[{"id":"sense-1","type":"function","function":{"name":"read_perception","arguments":"{\"family\":\"Sound\"}"}}]}}]})").object();
-		auto decoded=soma::decode_perception_call(read,senses);
-		if(!decoded||decoded->value("family")!="Sound"||decoded->value("id")!="sense-1"||
-		   soma::decode_perception_call(read,schema))return 85;
-		auto visualMsg=read.value("choices").toArray().first().toObject().value("message").toObject();
-		auto visualCall=visualMsg.value("tool_calls").toArray().first().toObject();
-		auto visualFn=visualCall.value("function").toObject();
-		visualFn["arguments"]=QString::fromUtf8(R"({"family":"Visual"})");
-		visualCall["function"]=visualFn;
-		visualMsg["tool_calls"]=QJsonArray{visualCall};
-		QJsonObject visual{{"choices",QJsonArray{QJsonObject{{"finish_reason","tool_calls"},{"message",visualMsg}}}}};
-		auto decodedVisual=soma::decode_perception_call(visual,senses);
-		if(!decodedVisual||decodedVisual->value("family")!="Visual")return 91;
-		for(auto bad: {QString("{\"family\":\"unknown\"}"),QString("{\"family\":\"Sound\",\"path\":\"/tmp\"}")}){
-			auto msg=read.value("choices").toArray().first().toObject().value("message").toObject();
-			auto call=msg.value("tool_calls").toArray().first().toObject();
-			auto fn=call.value("function").toObject();fn["arguments"]=bad;call["function"]=fn;
-			msg["tool_calls"]=QJsonArray{call};
-			auto malformed=QJsonObject{{"choices",QJsonArray{QJsonObject{{"finish_reason","tool_calls"},{"message",msg}}}}};
-			if(soma::decode_perception_call(malformed,senses))return 86;
+		auto read =
+			QJsonDocument::fromJson(
+				R"({"choices":[{"finish_reason":"tool_calls","message":{"role":"assistant","tool_calls":[{"id":"sense-1","type":"function","function":{"name":"read_perception","arguments":"{\"family\":\"Sound\"}"}}]}}]})")
+				.object();
+		auto decoded = soma::decode_perception_call(read, senses);
+		if (!decoded || decoded->value("family") != "Sound" || decoded->value("id") != "sense-1" ||
+		    soma::decode_perception_call(read, schema))
+			return 85;
+		auto visualMsg = read.value("choices").toArray().first().toObject().value("message").toObject();
+		auto visualCall = visualMsg.value("tool_calls").toArray().first().toObject();
+		auto visualFn = visualCall.value("function").toObject();
+		visualFn["arguments"] = QString::fromUtf8(R"({"family":"Visual"})");
+		visualCall["function"] = visualFn;
+		visualMsg["tool_calls"] = QJsonArray{visualCall};
+		QJsonObject visual{
+			{"choices", QJsonArray{QJsonObject{{"finish_reason", "tool_calls"}, {"message", visualMsg}}}}};
+		auto decodedVisual = soma::decode_perception_call(visual, senses);
+		if (!decodedVisual || decodedVisual->value("family") != "Visual")
+			return 91;
+		for (auto bad :
+		     {QString("{\"family\":\"unknown\"}"), QString("{\"family\":\"Sound\",\"path\":\"/tmp\"}")}) {
+			auto msg = read.value("choices").toArray().first().toObject().value("message").toObject();
+			auto call = msg.value("tool_calls").toArray().first().toObject();
+			auto fn = call.value("function").toObject();
+			fn["arguments"] = bad;
+			call["function"] = fn;
+			msg["tool_calls"] = QJsonArray{call};
+			auto malformed = QJsonObject{{"choices", QJsonArray{QJsonObject{{"finish_reason", "tool_calls"},
+											{"message", msg}}}}};
+			if (soma::decode_perception_call(malformed, senses))
+				return 86;
 		}
 	}
 	{
-		const auto data=soma::youtube_search_results(R"({"entries":[{"id":"aqz-KE-bpKQ","title":"Big Buck Bunny","channel":"Blender","duration":596},{"id":"aqz-KE-bpKQ","title":"Duplicate"},{"id":"bad","title":"Bad"},{"id":"M7lc1UVf-VE","title":"YouTube player"}]})");
-		const auto rows=data.value("videos").toArray();
-		if(rows.size()!=2||rows.first().toObject().value("url")!="https://www.youtube.com/watch?v=aqz-KE-bpKQ")return 87;
-		if(!soma::valid_youtube_query("Big Buck Bunny")||soma::valid_youtube_query("https://example.com")||soma::valid_youtube_query("a\nb"))return 88;
-		auto schemaWithSearch=schema;schemaWithSearch.append(soma::youtube_search_tool());
-		auto request=QJsonDocument::fromJson(R"({"choices":[{"finish_reason":"tool_calls","message":{"role":"assistant","tool_calls":[{"id":"search1","type":"function","function":{"name":"search_youtube","arguments":"{\"query\":\"Big Buck Bunny\"}"}}]}}]})").object();
-		if(!soma::decode_youtube_search(request,schemaWithSearch)||soma::decode_youtube_search(request,schema))return 89;
-		if(!soma::search_proposal_grounded(R"([{"op":"add_scene_layers","target":"s1","value":{"layers":[{"kind":"streaming_media","url":"https://youtu.be/aqz-KE-bpKQ"}]}}])",data)||
-		   soma::search_proposal_grounded(R"([{"op":"add_scene_layers","target":"s1","value":{"layers":[{"kind":"streaming_media","url":"https://youtu.be/abcdefghijk"}]}}])",data))return 90;
+		const auto data = soma::youtube_search_results(
+			R"({"entries":[{"id":"aqz-KE-bpKQ","title":"Big Buck Bunny","channel":"Blender","duration":596},{"id":"aqz-KE-bpKQ","title":"Duplicate"},{"id":"bad","title":"Bad"},{"id":"M7lc1UVf-VE","title":"YouTube player"}]})");
+		const auto rows = data.value("videos").toArray();
+		if (rows.size() != 2 ||
+		    rows.first().toObject().value("url") != "https://www.youtube.com/watch?v=aqz-KE-bpKQ")
+			return 87;
+		if (!soma::valid_youtube_query("Big Buck Bunny") || soma::valid_youtube_query("https://example.com") ||
+		    soma::valid_youtube_query("a\nb"))
+			return 88;
+		auto schemaWithSearch = schema;
+		schemaWithSearch.append(soma::youtube_search_tool());
+		auto request =
+			QJsonDocument::fromJson(
+				R"({"choices":[{"finish_reason":"tool_calls","message":{"role":"assistant","tool_calls":[{"id":"search1","type":"function","function":{"name":"search_youtube","arguments":"{\"query\":\"Big Buck Bunny\"}"}}]}}]})")
+				.object();
+		if (!soma::decode_youtube_search(request, schemaWithSearch) ||
+		    soma::decode_youtube_search(request, schema))
+			return 89;
+		if (!soma::search_proposal_grounded(
+			    R"([{"op":"add_scene_layers","target":"s1","value":{"layers":[{"kind":"streaming_media","url":"https://youtu.be/aqz-KE-bpKQ"}]}}])",
+			    data) ||
+		    soma::search_proposal_grounded(
+			    R"([{"op":"add_scene_layers","target":"s1","value":{"layers":[{"kind":"streaming_media","url":"https://youtu.be/abcdefghijk"}]}}])",
+			    data))
+			return 90;
 	}
 	QTcpServer server;
 	if (!server.listen(QHostAddress::LocalHost))

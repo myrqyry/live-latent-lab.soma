@@ -68,9 +68,11 @@ inline std::optional<OverlayDraft> overlay_draft(const QString &view, const QStr
 				if (kind == "toggle")
 					return fail(i.key() + ": expected true or false.");
 				if (kind == "range")
-					return fail(QString("%1: use %2–%3 in increments of %4.").arg(i.key())
-						.arg(def.value("min").toDouble()).arg(def.value("max").toDouble())
-						.arg(def.value("step").toDouble()));
+					return fail(QString("%1: use %2–%3 in increments of %4.")
+							    .arg(i.key())
+							    .arg(def.value("min").toDouble())
+							    .arg(def.value("max").toDouble())
+							    .arg(def.value("step").toDouble()));
 				QStringList choices;
 				for (const auto &choice : def.value("choices").toArray())
 					choices << choice.toString();

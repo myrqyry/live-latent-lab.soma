@@ -33,7 +33,9 @@ public:
 			this);
 		note->setWordWrap(true);
 		layout->addWidget(note);
-		prerequisite_ = new QLabel("No compatible HyperDSP Graph filter found. Install HyperDSP and add a Graph filter to a source, then refresh.", this);
+		prerequisite_ = new QLabel(
+			"No compatible HyperDSP Graph filter found. Install HyperDSP and add a Graph filter to a source, then refresh.",
+			this);
 		prerequisite_->setObjectName("soma-graph-prerequisite");
 		prerequisite_->setWordWrap(true);
 		prerequisite_->setTextFormat(Qt::PlainText);
@@ -334,8 +336,8 @@ private:
 		bool ok = provider_->submit(
 			prompt,
 			[guard, epoch, revision, allowed](QString answer, QString error) {
-				if (!guard || guard->epoch_ != epoch ||
-				    guard->provider_->stamp() != revision || !guard->currentTarget())
+				if (!guard || guard->epoch_ != epoch || guard->provider_->stamp() != revision ||
+				    !guard->currentTarget())
 					return;
 				if (!error.isEmpty()) {
 					guard->status_->setText(error.left(512));

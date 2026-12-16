@@ -372,18 +372,20 @@ int main(int argc, char **argv)
 		// ScopedProcCall owns its calldata and exposes bounded fields; an
 		// absent procedure is called=false rather than a fake success.
 		proc_handler_t *ph = proc_handler_create();
-		proc_handler_add(ph, "void soma_test_echo(in string text, out string reply, out int n, out bool ok)",
-				 [](void *, calldata_t *c) {
-					 const auto in = QString::fromUtf8(calldata_string(c, "text"));
-					 calldata_set_string(c, "reply", in.toUtf8().constData());
-					 calldata_set_int(c, "n", 7);
-					 calldata_set_bool(c, "ok", true);
-				 }, nullptr);
+		proc_handler_add(
+			ph, "void soma_test_echo(in string text, out string reply, out int n, out bool ok)",
+			[](void *, calldata_t *c) {
+				const auto in = QString::fromUtf8(calldata_string(c, "text"));
+				calldata_set_string(c, "reply", in.toUtf8().constData());
+				calldata_set_int(c, "n", 7);
+				calldata_set_bool(c, "ok", true);
+			},
+			nullptr);
 		soma::ScopedProcCall echo;
 		echo.access().setString("text", "hello");
 		if (!echo.call(ph, "soma_test_echo") || echo.access().stringValue("reply") != "hello" ||
-		    echo.access().intValue("n") != 7 || !echo.access().boolValue("ok") ||
-		    !echo.access().has("ok") || echo.access().has("absent"))
+		    echo.access().intValue("n") != 7 || !echo.access().boolValue("ok") || !echo.access().has("ok") ||
+		    echo.access().has("absent"))
 			return 50;
 		soma::ScopedProcCall missing;
 		if (missing.call(ph, "soma_test_absent") || missing.access().boolValue("ok"))

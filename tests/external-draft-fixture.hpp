@@ -32,10 +32,20 @@ struct ExternalComposerFixture {
 				       !bytes.toLower().contains("authorization:") &&
 				       o.value("model") == "composer-fixture" && o.value("max_tokens") == 1536 &&
 				       o.value("response_format").toObject().value("type") == "json_object" &&
-				       o.value("messages").toArray().last().toObject().value("content").toString().contains(expectedPrompt);
-				auto body = QJsonDocument(QJsonObject{{"choices", QJsonArray{QJsonObject{
-					{"message", QJsonObject{{"content", response}}}}}}}).toJson(QJsonDocument::Compact);
-				socket->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: " +
+				       o.value("messages")
+					       .toArray()
+					       .last()
+					       .toObject()
+					       .value("content")
+					       .toString()
+					       .contains(expectedPrompt);
+				auto body = QJsonDocument(QJsonObject{{"choices",
+								       QJsonArray{QJsonObject{
+									       {"message",
+										QJsonObject{{"content", response}}}}}}})
+						    .toJson(QJsonDocument::Compact);
+				socket->write(
+					"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: " +
 					QByteArray::number(body.size()) + "\r\n\r\n" + body);
 				socket->disconnectFromHost();
 			});

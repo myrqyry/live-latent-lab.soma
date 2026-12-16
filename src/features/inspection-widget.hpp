@@ -46,7 +46,8 @@ public:
 		l->addWidget(metrics_);
 		preflight_ = new QPushButton("Capture production preflight", this);
 		preflight_->setObjectName("soma-inspect-preflight");
-		preflight_->setToolTip("Read current broadcast state and public audio inputs without a model or output changes.");
+		preflight_->setToolTip(
+			"Read current broadcast state and public audio inputs without a model or output changes.");
 		l->addWidget(preflight_);
 		auto *recordingRow = new QHBoxLayout;
 		probeLast_ = new QPushButton("Probe last recording", this);
@@ -58,7 +59,8 @@ public:
 		for (auto *button : {probeLast_, probeFile_, clearProbe_})
 			recordingRow->addWidget(button);
 		l->addLayout(recordingRow);
-		probeLast_->setToolTip("Read the last recording path reported by OBS; probe headers with local ffprobe.");
+		probeLast_->setToolTip(
+			"Read the last recording path reported by OBS; probe headers with local ffprobe.");
 		probeFile_->setToolTip("Choose a completed recording to probe locally. No full decode or upload.");
 		connect(probeLast_, &QPushButton::clicked, this, [this] {
 			if (canProbe() && lastRecording_)
@@ -79,7 +81,8 @@ public:
 			}
 			probeReport_ = result;
 			probeReport_["selection"] = probeSelection_;
-			preview_->setPlainText(QString::fromUtf8(QJsonDocument(probeReport_).toJson(QJsonDocument::Indented)));
+			preview_->setPlainText(
+				QString::fromUtf8(QJsonDocument(probeReport_).toJson(QJsonDocument::Indented)));
 			summary_->setPlainText(soma::recording_probe_review(probeReport_));
 			status_->setText("Recording media probe captured locally. No model request.");
 			sync();
@@ -87,12 +90,14 @@ public:
 		auto *logRow = new QHBoxLayout;
 		pasteLog_ = new QPushButton("Paste OBS log…", this);
 		pasteLog_->setObjectName("soma-inspect-log");
-		pasteLog_->setToolTip("Analyze pasted historical log lines locally. Only fixed findings and counts are retained.");
+		pasteLog_->setToolTip(
+			"Analyze pasted historical log lines locally. Only fixed findings and counts are retained.");
 		clearLog_ = new QPushButton("Clear log", this);
 		clearLog_->setObjectName("soma-inspect-log-clear");
 		openLog_ = new QPushButton("Open log…", this);
 		openLog_->setObjectName("soma-inspect-log-file");
-		openLog_->setToolTip("Select an OBS log file for bounded local analysis. No raw lines or paths retained.");
+		openLog_->setToolTip(
+			"Select an OBS log file for bounded local analysis. No raw lines or paths retained.");
 		logRow->addWidget(openLog_);
 		logRow->addWidget(pasteLog_);
 		logRow->addWidget(clearLog_);
@@ -103,12 +108,14 @@ public:
 		previousLog_ = new QPushButton("Previous saved log", this);
 		previousLog_->setObjectName("soma-inspect-log-previous");
 		for (auto *button : {latestLog_, previousLog_}) {
-			button->setToolTip("Select by OBS session filename, not verified running session. Read locally only.");
+			button->setToolTip(
+				"Select by OBS session filename, not verified running session. Read locally only.");
 			savedLogRow->addWidget(button);
 		}
 		openCrash_ = new QPushButton("Open crash report…", this);
 		openCrash_->setObjectName("soma-inspect-crash-file");
-		openCrash_->setToolTip("Analyze a saved OBS Windows crash report. Replaces the historical log selection; no raw stack retained.");
+		openCrash_->setToolTip(
+			"Analyze a saved OBS Windows crash report. Replaces the historical log selection; no raw stack retained.");
 		savedLogRow->addWidget(openCrash_);
 		connect(openCrash_, &QPushButton::clicked, this, [this] { openLogFileDialog(true); });
 		l->addLayout(savedLogRow);
@@ -128,7 +135,8 @@ public:
 				return;
 			clear();
 			const auto report = captureProduction();
-			preview_->setPlainText(QString::fromUtf8(QJsonDocument(report).toJson(QJsonDocument::Indented)));
+			preview_->setPlainText(
+				QString::fromUtf8(QJsonDocument(report).toJson(QJsonDocument::Indented)));
 			summary_->setPlainText(soma::production_review(report));
 			status_->setText("Production preflight captured locally. No model request or output changes.");
 			sync();
@@ -192,8 +200,8 @@ public:
 		summary_->setObjectName("soma-inspect-summary");
 		summary_->setReadOnly(true);
 		summary_->setPlaceholderText("Capture production preflight or inspect a source.");
-		split->addWidget(soma_review_panel(preview_, summary_, "soma-inspect",
-						  "Captured snapshot", "soma-inspect-copy-snapshot"));
+		split->addWidget(soma_review_panel(preview_, summary_, "soma-inspect", "Captured snapshot",
+						   "soma-inspect-copy-snapshot"));
 		split->addWidget(soma_output_panel(answer_, "Response", "soma-inspect-copy"));
 		split->setStretchFactor(0, 1);
 		split->setStretchFactor(1, 2);
@@ -268,8 +276,9 @@ public:
 		int restore = 0;
 		for (qsizetype i = 0; i < rows_.rows.size(); ++i) {
 			const auto &r = rows_.rows.at(i);
-			targets_->addItem(soma::review_label(r.ownerName.isEmpty() ? r.name : r.ownerName + " / " + r.name)
-					  + " [" + r.type + "]");
+			targets_->addItem(
+				soma::review_label(r.ownerName.isEmpty() ? r.name : r.ownerName + " / " + r.name) +
+				" [" + r.type + "]");
 			if (prior && r == *prior)
 				restore = int(i + 1);
 		}
@@ -278,13 +287,19 @@ public:
 			clear();
 			status_->setText("Selected target changed or disappeared. Choose again.");
 		} else if (!prior) {
-			status_->setText(rows_.truncated ? "Bounded catalog; some targets omitted."
-							 : "Whole production selected. Capture preflight or prepare a question.");
+			status_->setText(
+				rows_.truncated
+					? "Bounded catalog; some targets omitted."
+					: "Whole production selected. Capture preflight or prepare a question.");
 		}
 		sync();
 	}
 
-	void setLogDirectory(const QString &directory) { logDirectory_ = directory; sync(); }
+	void setLogDirectory(const QString &directory)
+	{
+		logDirectory_ = directory;
+		sync();
+	}
 	void setRecordingHealth(Broadcast read) { recordingHealth_ = std::move(read); }
 	void setRecordingProbeBackend(std::function<QString()> last, std::function<bool()> active)
 	{
@@ -322,12 +337,12 @@ private:
 	QJsonObject captureProduction() const
 	{
 		return soma::production_snapshot(broadcast_(), soma::audio_targets(), logReport_,
-			recordingHealth_ ? recordingHealth_() : QJsonObject{}, probeReport_);
+						 recordingHealth_ ? recordingHealth_() : QJsonObject{}, probeReport_);
 	}
 	bool canProbe() const
 	{
-		return runtime_->active() && !pending_ && !mediaProbe_.busy() &&
-			isVisible() && (!recordingActive_ || !recordingActive_());
+		return runtime_->active() && !pending_ && !mediaProbe_.busy() && isVisible() &&
+		       (!recordingActive_ || !recordingActive_());
 	}
 	void startProbe(const QString &path, const QString &selection)
 	{
@@ -373,7 +388,8 @@ private:
 		auto *dialog = new QInputDialog(this);
 		dialog->setAttribute(Qt::WA_DeleteOnClose);
 		dialog->setWindowTitle("Analyze historical OBS log");
-		dialog->setLabelText("Paste an OBS log excerpt (up to 262,144 characters).\n"
+		dialog->setLabelText(
+			"Paste an OBS log excerpt (up to 262,144 characters).\n"
 			"Only fixed diagnostic findings and counts are retained, not raw lines.\n"
 			"Findings are included in reviewed whole-production questions.\nClear them or leave Inspect to discard.");
 		dialog->setOption(QInputDialog::UsePlainTextEditForTextInput);
@@ -390,13 +406,15 @@ private:
 	{
 		if (!runtime_->active() || pending_ || !isVisible())
 			return;
-		auto *dialog = new QFileDialog(this, crash ? "Select OBS Windows crash report" : "Select historical OBS log");
+		auto *dialog =
+			new QFileDialog(this, crash ? "Select OBS Windows crash report" : "Select historical OBS log");
 		dialog->setAttribute(Qt::WA_DeleteOnClose);
 		dialog->setOption(QFileDialog::DontUseNativeDialog);
 		dialog->setFileMode(QFileDialog::ExistingFile);
 		dialog->setNameFilters({"OBS log files (*.txt *.log)", "All files (*)"});
 		if (!logDirectory_.isEmpty()) {
-			const auto directory = crash ? QDir(logDirectory_).absoluteFilePath("../crashes") : logDirectory_;
+			const auto directory = crash ? QDir(logDirectory_).absoluteFilePath("../crashes")
+						     : logDirectory_;
 			if (QDir(directory).exists())
 				dialog->setDirectory(directory);
 		}
@@ -406,7 +424,8 @@ private:
 				return;
 			const auto files = dialog->selectedFiles();
 			if (files.size() == 1)
-				showLogReport(crash ? soma::analyze_obs_crash_file(files.first()) : soma::analyze_obs_log_file(files.first()));
+				showLogReport(crash ? soma::analyze_obs_crash_file(files.first())
+						    : soma::analyze_obs_log_file(files.first()));
 		});
 		dialog->open();
 	}
@@ -415,10 +434,12 @@ private:
 		logReport_ = report.value("status") == "analyzed" ? report : QJsonObject{};
 		clear();
 		preview_->setPlainText(QString::fromUtf8(QJsonDocument(report).toJson(QJsonDocument::Indented)));
-		summary_->setPlainText(report.value("kind") == "obs_windows_crash" ? soma::obs_crash_review(report) : soma::obs_log_review(report));
-		status_->setText(logReport_.isEmpty()
-			? "No historical findings attached. No model request."
-			: "Historical findings attached to whole-production review. No model request.");
+		summary_->setPlainText(report.value("kind") == "obs_windows_crash" ? soma::obs_crash_review(report)
+										   : soma::obs_log_review(report));
+		status_->setText(
+			logReport_.isEmpty()
+				? "No historical findings attached. No model request."
+				: "Historical findings attached to whole-production review. No model request.");
 		sync();
 	}
 	void sampleMetrics()
@@ -509,18 +530,22 @@ private:
 				if (health.value("queuedUs").isDouble())
 					fields << QStringLiteral("queued audio=%1 ms")
 							  .arg(health.value("queuedUs").toDouble() / 1000., 0, 'f', 1);
-                if (health.contains("buffering")) {
-                    const auto sample = health.value("buffering").toObject();
-                    if (sample.value("status") == "observed") {
-                        fields << QStringLiteral("observed decoder buffering: %1 episode(s), %2 s since load/seek")
-                            .arg(sample.value("episodes").toDouble(), 0, 'f', 0)
-                            .arg(sample.value("observedMs").toDouble() / 1000., 0, 'f', 1);
-                        if (sample.contains("currentMs"))
-                            fields << QStringLiteral("current observed buffering: %1 s")
-                                .arg(sample.value("currentMs").toDouble() / 1000., 0, 'f', 1);
-                    } else
-                        fields << "no fresh decoder buffering observation";
-                }
+				if (health.contains("buffering")) {
+					const auto sample = health.value("buffering").toObject();
+					if (sample.value("status") == "observed") {
+						fields << QStringLiteral(
+								  "observed decoder buffering: %1 episode(s), %2 s since load/seek")
+								  .arg(sample.value("episodes").toDouble(), 0, 'f', 0)
+								  .arg(sample.value("observedMs").toDouble() / 1000., 0,
+								       'f', 1);
+						if (sample.contains("currentMs"))
+							fields << QStringLiteral("current observed buffering: %1 s")
+									  .arg(sample.value("currentMs").toDouble() /
+										       1000.,
+									       0, 'f', 1);
+					} else
+						fields << "no fresh decoder buffering observation";
+				}
 				if (health.contains("playback_sample_fresh") &&
 				    !health.value("playback_sample_fresh").toBool())
 					fields << "no fresh playback sample";
@@ -553,9 +578,9 @@ private:
 	}
 	bool valid() const
 	{
-		return (preparedProduction_ ? !selected() && bool(broadcast_) : selected() != nullptr) && !prepared_.isEmpty() && age_.isValid() && age_.elapsed() < 30000 &&
-		       runtime_->active() && revision_ == provider_->stamp() &&
-		       provider_->ready() && isVisible();
+		return (preparedProduction_ ? !selected() && bool(broadcast_) : selected() != nullptr) &&
+		       !prepared_.isEmpty() && age_.isValid() && age_.elapsed() < 30000 && runtime_->active() &&
+		       revision_ == provider_->stamp() && provider_->ready() && isVisible();
 	}
 	void sync()
 	{
@@ -573,25 +598,28 @@ private:
 		latestLog_->setEnabled(runtime_->active() && !pending_ && !logDirectory_.isEmpty());
 		previousLog_->setEnabled(latestLog_->isEnabled());
 		clearLog_->setEnabled(runtime_->active() && !pending_ && !logReport_.isEmpty());
-		clearLog_->setText(logReport_.isEmpty() ? "Clear log"
-			: logReport_.value("kind") == "obs_windows_crash" ? "Clear crash"
-			: QString("Clear log (%1)").arg(logReport_.value("findings").toArray().size()));
+		clearLog_->setText(
+			logReport_.isEmpty() ? "Clear log"
+			: logReport_.value("kind") == "obs_windows_crash"
+				? "Clear crash"
+				: QString("Clear log (%1)").arg(logReport_.value("findings").toArray().size()));
 		inspect_->setEnabled(active && !pending_);
 		prepare_->setEnabled((active || production) && !pending_ && !question_->text().trimmed().isEmpty() &&
 				     provider_->ready());
 		send_->setEnabled(valid() && !pending_ && runtime_->canInteract());
 		const auto remaining = valid() ? qMax<qint64>(0, 30000 - age_.elapsed()) : 0;
 		countdown_->setText(remaining > 0 ? QString("Review expires in %1 s.").arg((remaining + 999) / 1000)
-						 : QString{});
+						  : QString{});
 		countdown_->setVisible(remaining > 0);
-		prepare_->setToolTip(!(active || production) ? "Discover and select an OBS target."
-				    : pending_ ? "Wait for the current request."
-				    : question_->text().trimmed().isEmpty() ? "Enter a question."
-				    : !provider_->ready() ? provider_->unavailable()
-				    : "Prepare a snapshot for review (Enter).");
+		prepare_->setToolTip(!(active || production)                 ? "Discover and select an OBS target."
+				     : pending_                              ? "Wait for the current request."
+				     : question_->text().trimmed().isEmpty() ? "Enter a question."
+				     : !provider_->ready()                   ? provider_->unavailable()
+							   : "Prepare a snapshot for review (Enter).");
 		send_->setToolTip(!valid() ? "Prepare a current snapshot for review."
-				 : pending_ || !runtime_->canInteract() ? "Wait for the current request."
-				 : "Click to submit the reviewed snapshot locally.");
+				  : pending_ || !runtime_->canInteract()
+					  ? "Wait for the current request."
+					  : "Click to submit the reviewed snapshot locally.");
 	}
 	void capture(bool ask)
 	{
@@ -629,7 +657,8 @@ private:
 			preview_->setPlainText(QString::fromUtf8(
 				QJsonDocument(QJsonObject{{"snapshot", *snapshot}, {"broadcast", broadcast}})
 					.toJson(QJsonDocument::Indented)));
-			summary_->setPlainText(soma::inspection_review(QJsonObject{{"snapshot", *snapshot}, {"broadcast", broadcast}}));
+			summary_->setPlainText(soma::inspection_review(
+				QJsonObject{{"snapshot", *snapshot}, {"broadcast", broadcast}}));
 			status_->setText("Captured now; not live-updating. No model request.");
 			sync();
 			return;
@@ -660,8 +689,8 @@ private:
 		pending_ = provider_->submit(
 			prompt,
 			[guard, epoch](QString text, QString error) {
-				if (!guard || guard->epoch_ != epoch ||
-				    guard->revision_ != guard->provider_->stamp() || !guard->isVisible())
+				if (!guard || guard->epoch_ != epoch || guard->revision_ != guard->provider_->stamp() ||
+				    !guard->isVisible())
 					return;
 				guard->pending_ = false;
 				guard->answer_->setPlainText(error.isEmpty() ? text.left(8192) : error);

@@ -96,8 +96,7 @@ public:
 	// single-slot model. The health probe itself never starts inference.
 	std::function<bool()> healthIdle;
 	// Optional synchronous admission check after the shared cold-start lease.
-	bool start(const Config &config, const std::function<QString()> &checkCapacity = {},
-		   bool coordinateGpu = false)
+	bool start(const Config &config, const std::function<QString()> &checkCapacity = {}, bool coordinateGpu = false)
 	{
 		if (closed_ || running() || secret_)
 			return false;

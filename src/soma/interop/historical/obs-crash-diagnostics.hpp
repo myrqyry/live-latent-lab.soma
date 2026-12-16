@@ -18,12 +18,14 @@ inline QString obs_crash_component(QString module)
 	module = module.section('/', -1).toLower();
 	if (QStringList{"obs-browser.dll", "libcef.dll"}.contains(module))
 		return "browser";
-	if (QStringList{"nvwgf2umx.dll", "nvldumdx.dll", "atidxx64.dll", "amdxx64.dll",
-			"igd10iumd64.dll", "igd12umd64.dll", "igc64.dll"}.contains(module))
+	if (QStringList{"nvwgf2umx.dll", "nvldumdx.dll", "atidxx64.dll", "amdxx64.dll", "igd10iumd64.dll",
+			"igd12umd64.dll", "igc64.dll"}
+		    .contains(module))
 		return "graphics_driver";
 	if (QStringList{"d3d11.dll", "d3d12.dll", "dxgi.dll", "libobs-d3d11.dll", "libobs-opengl.dll"}.contains(module))
 		return "graphics_runtime";
-	if (QStringList{"obs-nvenc.dll", "obs-qsv11.dll", "obs-amf.dll", "nvencodeapi64.dll", "amfrt64.dll"}.contains(module))
+	if (QStringList{"obs-nvenc.dll", "obs-qsv11.dll", "obs-amf.dll", "nvencodeapi64.dll", "amfrt64.dll"}.contains(
+		    module))
 		return "encoder";
 	if (QStringList{"obs-ffmpeg.dll", "avcodec-61.dll", "avformat-61.dll"}.contains(module))
 		return "media";
@@ -31,7 +33,8 @@ inline QString obs_crash_component(QString module)
 		return "obs_core";
 	if (QStringList{"qt6core.dll", "qt6gui.dll", "qt6widgets.dll"}.contains(module))
 		return "qt";
-	if (QStringList{"ntdll.dll", "kernel32.dll", "kernelbase.dll", "ucrtbase.dll", "vcruntime140.dll"}.contains(module))
+	if (QStringList{"ntdll.dll", "kernel32.dll", "kernelbase.dll", "ucrtbase.dll", "vcruntime140.dll"}.contains(
+		    module))
 		return "system_runtime";
 	return "other_or_unknown";
 }
@@ -57,11 +60,12 @@ inline QJsonObject analyze_obs_crash(const QString &text)
 	if (!first.hasMatch())
 		return unrecognized;
 	const auto code = first.captured(1).toLower();
-	category = code == "c0000005" ? "access_violation" :
-		   code == "c00000fd" ? "stack_overflow" :
-		   code == "80000003" ? "breakpoint" :
-		   code == "e06d7363" ? "cpp_exception" :
-		   code == "c000001d" ? "illegal_instruction" : "other_exception";
+	category = code == "c0000005"   ? "access_violation"
+		   : code == "c00000fd" ? "stack_overflow"
+		   : code == "80000003" ? "breakpoint"
+		   : code == "e06d7363" ? "cpp_exception"
+		   : code == "c000001d" ? "illegal_instruction"
+					: "other_exception";
 	for (const auto &raw : lines) {
 		const auto line = raw.trimmed();
 		if (thread.match(line).hasMatch()) {
@@ -103,9 +107,11 @@ inline QJsonObject analyze_obs_crash(const QString &text)
 	QJsonArray list;
 	for (const auto &c : components)
 		list.append(c);
-	QJsonObject report{{"status", "analyzed"}, {"kind", "obs_windows_crash"},
-		{"exception_category", category}, {"crashed_thread_frames", frames},
-		{"crashed_thread_components", list}};
+	QJsonObject report{{"status", "analyzed"},
+			   {"kind", "obs_windows_crash"},
+			   {"exception_category", category},
+			   {"crashed_thread_frames", frames},
+			   {"crashed_thread_components", list}};
 	if (!faultComponent.isEmpty())
 		report["fault_component"] = faultComponent;
 	return report;
@@ -113,7 +119,9 @@ inline QJsonObject analyze_obs_crash(const QString &text)
 
 inline QJsonObject analyze_obs_crash_file(const QString &path)
 {
-	auto error = [](const char *status) { return QJsonObject{{"status", status}, {"kind", "obs_windows_crash"}}; };
+	auto error = [](const char *status) {
+		return QJsonObject{{"status", status}, {"kind", "obs_windows_crash"}};
+	};
 	const QFileInfo info(path);
 	if (!info.isAbsolute() || !info.isFile() || info.isSymLink())
 		return error("unreadable");
@@ -144,19 +152,21 @@ inline QString obs_crash_review(const QJsonObject &report)
 		return "Selected crash report could not be read as a regular file.";
 	if (status != "analyzed")
 		return "Unrecognized OBS Windows crash report. Linux core dumps and macOS reports are not supported by this parser.";
-	auto label = [](QString value) { return value.replace('_', ' '); };
+	auto label = [](QString value) {
+		return value.replace('_', ' ');
+	};
 	QString out = "Historical OBS Windows crash report\nException category: " +
-		label(report.value("exception_category").toString()) + "\n";
-	out += "Reported fault component: " +
-		label(report.value("fault_component").toString("unknown")) + "\n";
+		      label(report.value("exception_category").toString()) + "\n";
+	out += "Reported fault component: " + label(report.value("fault_component").toString("unknown")) + "\n";
 	out += QString("Recognized crashed-thread stack frames: %1\n")
-		.arg(report.value("crashed_thread_frames").toInt());
+		       .arg(report.value("crashed_thread_frames").toInt());
 	QStringList names;
 	for (const auto &v : report.value("crashed_thread_components").toArray())
 		names.append(label(v.toString()));
-	out += "Components observed in crashed thread: " +
-		(names.isEmpty() ? QString("unknown") : names.join(", ")) + "\n";
-	return out + "Historical location evidence, not a root-cause verdict. Check the original report, matching OBS/session log and component versions locally. No raw stack, addresses, paths or thread names are included.";
+	out += "Components observed in crashed thread: " + (names.isEmpty() ? QString("unknown") : names.join(", ")) +
+	       "\n";
+	return out +
+	       "Historical location evidence, not a root-cause verdict. Check the original report, matching OBS/session log and component versions locally. No raw stack, addresses, paths or thread names are included.";
 }
 
 } // namespace synapse

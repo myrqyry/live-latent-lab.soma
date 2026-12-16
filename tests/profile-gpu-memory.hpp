@@ -33,8 +33,8 @@ inline std::optional<quint64> computeMemoryMiB(const QByteArray &csv, qint64 pid
 		bool memoryOk = false;
 		const auto gpu = fields[1].trimmed(), value = fields[2].trimmed();
 		const auto memory = value.toULongLong(&memoryOk);
-		if (!memoryOk || value.startsWith('-') || !gpu.startsWith("GPU-") ||
-		    devices.contains(gpu) || memory > std::numeric_limits<quint64>::max() - sum)
+		if (!memoryOk || value.startsWith('-') || !gpu.startsWith("GPU-") || devices.contains(gpu) ||
+		    memory > std::numeric_limits<quint64>::max() - sum)
 			return {};
 		devices.insert(gpu);
 		sum += memory;
@@ -52,7 +52,10 @@ public:
 		poll_.setInterval(250);
 		deadline_.setSingleShot(true);
 		connect(&poll_, &QTimer::timeout, this, [this] { sample(); });
-		connect(&deadline_, &QTimer::timeout, this, [this] { expired_ = true; query_.kill(); });
+		connect(&deadline_, &QTimer::timeout, this, [this] {
+			expired_ = true;
+			query_.kill();
+		});
 		connect(&query_, &QProcess::errorOccurred, this, [this](QProcess::ProcessError e) {
 			if (e == QProcess::FailedToStart) {
 				deadline_.stop();
@@ -91,20 +94,22 @@ public:
 	QJsonObject receipt() const
 	{
 		QJsonObject result{{"source", "nvidia-smi compute-apps, owned PID only"},
-			{"interval_ms", poll_.interval()}, {"successful_queries", successful_},
-			{"observed_queries", observed_}};
+				   {"interval_ms", poll_.interval()},
+				   {"successful_queries", successful_},
+				   {"observed_queries", observed_}};
 		if (peak_)
 			result["sampled_peak_mib"] = double(*peak_);
 		return result;
 	}
+
 private:
 	void sample()
 	{
 		if (query_.state() != QProcess::NotRunning || (sampledPid_ = pid_()) <= 0)
 			return;
 		expired_ = false;
-		query_.start(executable_, {"--query-compute-apps=pid,gpu_uuid,used_memory",
-					   "--format=csv,noheader,nounits"});
+		query_.start(executable_,
+			     {"--query-compute-apps=pid,gpu_uuid,used_memory", "--format=csv,noheader,nounits"});
 		deadline_.start(2000);
 	}
 	std::function<qint64()> pid_;

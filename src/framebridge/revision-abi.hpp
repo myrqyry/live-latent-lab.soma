@@ -6,9 +6,9 @@
 // callback/context and promises tick-latched, opaque SDR, standalone pixels.
 extern "C" {
 typedef struct renderloom_revision_provider_v1 {
-    uint32_t size;
-    uint32_t abi;
-    void *context;
-    int (*read)(void *, uint64_t *, uint64_t *);
+	uint32_t size;
+	uint32_t abi;
+	void *context;
+	int (*read)(void *, uint64_t *, uint64_t *);
 } renderloom_revision_provider_v1;
 }

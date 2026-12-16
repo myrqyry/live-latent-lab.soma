@@ -16,8 +16,11 @@
 // owner. Selection alone never launches a model or changes sharing/context.
 class SomaQuickModelWidget final : public QWidget {
 public:
-	explicit SomaQuickModelWidget(std::shared_ptr<soma::Synapse> runtime, QWidget *parent = nullptr, bool embedding = false)
-		: QWidget(parent), runtime_(std::move(runtime)), embedding_(embedding)
+	explicit SomaQuickModelWidget(std::shared_ptr<soma::Synapse> runtime, QWidget *parent = nullptr,
+				      bool embedding = false)
+		: QWidget(parent),
+		  runtime_(std::move(runtime)),
+		  embedding_(embedding)
 	{
 		auto *layout = new QVBoxLayout(this);
 		layout->setContentsMargins(0, 0, 0, 0);
@@ -25,7 +28,8 @@ public:
 		auto *row = new QHBoxLayout;
 		profiles_ = new QComboBox(this);
 		profiles_->setObjectName(prefix + "profile");
-		profiles_->setAccessibleName(embedding_ ? "Saved embedding model profile" : "Saved generation model profile");
+		profiles_->setAccessibleName(embedding_ ? "Saved embedding model profile"
+							: "Saved generation model profile");
 		profiles_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
 		profiles_->setMinimumContentsLength(8);
 		row->addWidget(profiles_, 1);
@@ -33,7 +37,9 @@ public:
 		start_->setObjectName(prefix + "start");
 		stop_ = new QPushButton("Stop", this);
 		stop_->setObjectName(prefix + "stop");
-		stop_->setToolTip(embedding_ ? "Stop only Soma’s owned embedding server." : "Stop Soma’s owned generation server, not external or embedding servers.");
+		stop_->setToolTip(embedding_
+					  ? "Stop only Soma’s owned embedding server."
+					  : "Stop Soma’s owned generation server, not external or embedding servers.");
 		row->addWidget(start_);
 		row->addWidget(stop_);
 		layout->addLayout(row);
@@ -96,7 +102,8 @@ private:
 					names.append(row.name);
 		if (names != names_) {
 			const auto previous = profiles_->currentIndex() > 0 ? profiles_->currentText()
-				: names_.isEmpty() ? runtime_->profiles().lastUsed(embedding_) : QString{};
+					      : names_.isEmpty()            ? runtime_->profiles().lastUsed(embedding_)
+									    : QString{};
 			const QSignalBlocker blocker(profiles_);
 			profiles_->clear();
 			profiles_->addItems(names);
@@ -110,13 +117,14 @@ private:
 			error_.clear();
 		profiles_->setEnabled(active && !running && names.size() > 1);
 		start_->setEnabled(active && !running && selected().has_value());
-		start_->setToolTip(running ? "Stop the current model first."
-				   : !active ? "Soma is shutting down."
+		start_->setToolTip(running             ? "Stop the current model first."
+				   : !active           ? "Soma is shutting down."
 				   : names.size() <= 1 ? "Save a profile for this role in Models first."
-				   : !selected() ? "Choose a saved profile for this role."
-				   : "Explicitly start the selected local model.");
+				   : !selected()       ? "Choose a saved profile for this role."
+						       : "Explicitly start the selected local model.");
 		stop_->setEnabled(running);
-		const auto message = QString(embedding_ ? "Embeddings: " : "Generation: ") + (error_.isEmpty() ? model().status() : error_);
+		const auto message = QString(embedding_ ? "Embeddings: " : "Generation: ") +
+				     (error_.isEmpty() ? model().status() : error_);
 		if (status_->text() != message)
 			status_->setText(message);
 	}

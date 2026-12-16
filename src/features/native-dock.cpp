@@ -140,7 +140,8 @@ synapse::cue_v1::Result cue_recipe(const QString &operation, const QString &payl
 			return {false, QString("Provider changed after %1 verified action(s).").arg(verified)};
 		const auto result = review.apply(native_actions(), switch_program, program_uuid);
 		if (result != "verified")
-			return {false, QString("%1 after %2 verified action(s); no rollback.").arg(result).arg(verified)};
+			return {false,
+				QString("%1 after %2 verified action(s); no rollback.").arg(result).arg(verified)};
 		++verified;
 	}
 	return {true, QString("%1 verified; %2 already satisfied.").arg(verified).arg(satisfied)};
@@ -211,17 +212,18 @@ void frontend_event(enum obs_frontend_event event, void *)
 			widget->refreshScene();
 		}
 		break;
-    case OBS_FRONTEND_EVENT_REPLAY_BUFFER_SAVED:
-        if(widget){
-            char *path=obs_frontend_get_last_replay();
-            widget->replaySaved(QString::fromUtf8(path?path:""));
-            bfree(path);
-        }
-        break;
-    case OBS_FRONTEND_EVENT_REPLAY_BUFFER_STARTED:
-    case OBS_FRONTEND_EVENT_REPLAY_BUFFER_STOPPED:
-        if(widget)widget->replayStateChanged();
-        break;
+	case OBS_FRONTEND_EVENT_REPLAY_BUFFER_SAVED:
+		if (widget) {
+			char *path = obs_frontend_get_last_replay();
+			widget->replaySaved(QString::fromUtf8(path ? path : ""));
+			bfree(path);
+		}
+		break;
+	case OBS_FRONTEND_EVENT_REPLAY_BUFFER_STARTED:
+	case OBS_FRONTEND_EVENT_REPLAY_BUFFER_STOPPED:
+		if (widget)
+			widget->replayStateChanged();
+		break;
 	case OBS_FRONTEND_EVENT_RECORDING_STARTING:
 	case OBS_FRONTEND_EVENT_RECORDING_STARTED:
 		if (widget)
@@ -262,26 +264,31 @@ extern "C" void soma_register_native_dock(void)
 					   current_inputs, soma::discover, {}, runtime, native_actions, switch_program,
 					   program_uuid, broadcast_snapshot, soma_visual_create());
 	runtime->setVisualReader(soma_visual_observation);
-	soma_visual_set_changed([weak=std::weak_ptr<soma::Synapse>(runtime)]{
-		if(auto owner=weak.lock())owner->visualSelectionChanged();
+	soma_visual_set_changed([weak = std::weak_ptr<soma::Synapse>(runtime)] {
+		if (auto owner = weak.lock())
+			owner->visualSelectionChanged();
 	});
 	content->setCueDeckHost(main);
 	content->setLogDirectory(soma::obs_log_directory(profileFile));
 	content->setRecordingHealth(recording_health_snapshot);
-	content->setRecordingProbeBackend([] {
-		char *path = obs_frontend_get_last_recording();
-		const auto result = QString::fromUtf8(path ? path : "");
-		bfree(path);
-		return result;
-	}, obs_frontend_recording_active);
-    if(auto *highlights=dynamic_cast<SomaHighlightsWidget*>(content->findChild<QWidget*>("soma-highlights"))){
-        char *journal=obs_module_config_path("highlights-v1.json");
-        highlights->setJournalFile(QString::fromUtf8(journal?journal:""));
-        bfree(journal);
-    }
-    content->setReplayBackend([]{return obs_frontend_replay_buffer_active();},[]{
-        if(obs_frontend_replay_buffer_active())obs_frontend_replay_buffer_save();
-    });
+	content->setRecordingProbeBackend(
+		[] {
+			char *path = obs_frontend_get_last_recording();
+			const auto result = QString::fromUtf8(path ? path : "");
+			bfree(path);
+			return result;
+		},
+		obs_frontend_recording_active);
+	if (auto *highlights = dynamic_cast<SomaHighlightsWidget *>(content->findChild<QWidget *>("soma-highlights"))) {
+		char *journal = obs_module_config_path("highlights-v1.json");
+		highlights->setJournalFile(QString::fromUtf8(journal ? journal : ""));
+		bfree(journal);
+	}
+	content->setReplayBackend([] { return obs_frontend_replay_buffer_active(); },
+				  [] {
+					  if (obs_frontend_replay_buffer_active())
+						  obs_frontend_replay_buffer_save();
+				  });
 	synapse::cue_v1::register_endpoint(content, synapse::cue_v1::action_endpoint, cue_recipe);
 	// Register during module load, before OBS restores its saved dock state.
 	// Do not call show(), setFloating(), or force a restored layout.
@@ -295,7 +302,10 @@ extern "C" void soma_register_native_dock(void)
 	registered = true;
 }
 
-extern "C" void soma_register_visual_procedures(void){soma_visual_register_procedures();}
+extern "C" void soma_register_visual_procedures(void)
+{
+	soma_visual_register_procedures();
+}
 
 extern "C" void soma_unregister_native_dock(void)
 {

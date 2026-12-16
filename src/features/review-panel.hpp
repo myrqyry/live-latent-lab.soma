@@ -90,7 +90,8 @@ inline QString inspection_review(const QJsonObject &data)
 		out += "Warning: captured catalog may be incomplete.\n";
 	out += "Read-only snapshot, not live-updating. Placement coordinates are owner-local. Canvas coverage measures the OBS selection box, not visible pixels; group-local coverage is unknown. Visibility is not proof of on-air rendering.\n";
 	auto general = snapshot;
-	for (const auto &key : {"name", "source_type", "possibly_truncated", "filters", "items", "placements", "properties", "provider_health"})
+	for (const auto &key : {"name", "source_type", "possibly_truncated", "filters", "items", "placements",
+				"properties", "provider_health"})
 		general.remove(key);
 	out += "\nSource state\n";
 	review_fields(out, general);
@@ -104,12 +105,12 @@ inline QString inspection_review(const QJsonObject &data)
 	review_fields(out, data.value("broadcast").toObject());
 	return out;
 }
-}
+} // namespace soma
 
 // Exact request is preserved in its original editor and shares its lifetime
 // with the summary. The view switch has no effect on authorization or expiry.
-inline QWidget *soma_review_panel(QPlainTextEdit *exact, QPlainTextEdit *summary,
-				  const QString &prefix, const QString &title, const QString &copyId)
+inline QWidget *soma_review_panel(QPlainTextEdit *exact, QPlainTextEdit *summary, const QString &prefix,
+				  const QString &title, const QString &copyId)
 {
 	auto *panel = new QWidget(exact->parentWidget());
 	auto *layout = new QVBoxLayout(panel);

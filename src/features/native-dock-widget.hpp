@@ -2,6 +2,7 @@
 
 #include <QLabel>
 #include <QTabWidget>
+#include <QTabBar>
 #include <QStackedWidget>
 #include <QComboBox>
 #include "memory-widget.hpp"
@@ -11,6 +12,8 @@
 #include "quick-model-widget.hpp"
 #include "assistant-widget.hpp"
 #include "copilot-widget.hpp"
+#include "workspace-palette.hpp"
+#include <QShortcut>
 #include "creative-widget.hpp"
 #include "highlights-widget.hpp"
 #include "audio-graph-widget.hpp"
@@ -223,6 +226,20 @@ public:
 					}
 				}
 			};
+			auto *palette = new SomaWorkspacePalette(tabs, [tabs, navigate](const QString &name) {
+				navigate(name);
+				if (auto *composer = tabs->currentWidget()->findChild<QPlainTextEdit *>(
+					    "soma-copilot-composer"))
+					composer->setFocus(Qt::ShortcutFocusReason);
+				else
+					tabs->tabBar()->setFocus(Qt::ShortcutFocusReason);
+			}, this);
+			const auto navigationKey = QKeySequence(Qt::CTRL | Qt::Key_K);
+			auto *shortcut = new QShortcut(navigationKey, this);
+			shortcut->setObjectName("soma-navigation-shortcut");
+			shortcut->setContext(Qt::WidgetWithChildrenShortcut);
+			connect(shortcut, &QShortcut::activated, palette, &SomaWorkspacePalette::openPalette);
+			copilot_->onNavigate = [palette] { palette->openPalette(); };
 			connect(localMemory->findChild<QPushButton *>("soma-local-index-setup"), &QPushButton::clicked,
 				this, [models, navigate] {
 					navigate("Models");

@@ -82,7 +82,17 @@ with tempfile.TemporaryDirectory() as tmp:
     p=payload(name='Chat',executable=str(root/'llama-server'),model=str(root/'model.gguf'))
     run('models','save','--input','-','--dry-run',data=payload(name='Bad',executable='relative',model='relative'),cfg=cfg,code=2,error='VALIDATION_FAILED')
     run('models','save','--input','-',data=p,cfg=cfg)
-    assert run('models','list',cfg=cfg)['data']['items'][0]['name']=='Chat'
+    assert run('models','list',cfg=cfg)['data']['items'][0]['mtp_draft_max']==3
+    p=payload(name='Chat',executable=str(root/'llama-server'),model=str(root/'model.gguf'),mtp_draft_max=5)
+    run('models','save','--input','-',data=p,cfg=cfg)
+    assert run('models','list',cfg=cfg)['data']['items'][0]['mtp_draft_max']==5
+    run('models','save','--input','-',data=payload(name='Bad',executable=str(root/'llama-server'),model=str(root/'model.gguf'),mtp_draft_max=65),cfg=cfg,code=2,error='VALIDATION_FAILED')
+    p=payload(name='Chat',executable=str(root/'llama-server'),model=str(root/'model.gguf'),self_spec=True)
+    run('models','save','--input','-',data=p,cfg=cfg)
+    item=run('models','list',cfg=cfg)['data']['items'][0]
+    assert item['self_spec'] is True and item['mtp_draft']=='' and item['mtp_draft_max']==3
+    run('models','save','--input','-',data=payload(name='Bad',executable=str(root/'llama-server'),model=str(root/'model.gguf'),mtp_draft=str(root/'mtp.gguf'),self_spec=True),cfg=cfg,code=2,error='VALIDATION_FAILED')
+    run('models','save','--input','-',data=payload(name='Bad',executable=str(root/'llama-server'),model=str(root/'model.gguf'),embedding=True,self_spec=True),cfg=cfg,code=2,error='VALIDATION_FAILED')
     (root/'model.gguf').write_bytes(b'GGUF')
     assert len(run('models','scan','--dir',str(root))['data']['items'])==1
     run('models','remove','Chat','--yes',cfg=cfg)

@@ -36,6 +36,8 @@ public:
 		QString projectorPath;
 		QString mtpDraftPath;
 		int imageMaxTokens = 0;
+		int mtpDraftMax = 3;
+		bool selfSpec = false;
 	};
 	struct Target {
 		quint16 port;
@@ -100,6 +102,18 @@ public:
 	{
 		if (closed_ || running() || secret_)
 			return false;
+		if (config.mtpDraftMax < 1 || config.mtpDraftMax > 64) {
+			status_ = "Draft token budget must be from 1 to 64.";
+			return false;
+		}
+		if (config.selfSpec && config.embedding) {
+			status_ = "Self-speculative drafting requires a generation role.";
+			return false;
+		}
+		if (config.selfSpec && !config.mtpDraftPath.isEmpty()) {
+			status_ = "Choose either an MTP drafter or self-speculative drafting, not both.";
+			return false;
+		}
 		const QFileInfo executable(config.executable), model(config.modelPath);
 		QFile weights(model.absoluteFilePath());
 		if (!executable.isAbsolute() || !executable.isFile() || !executable.isExecutable() ||
@@ -240,10 +254,14 @@ public:
 		}
 		if (config.imageMaxTokens > 0)
 			arguments << "--image-max-tokens" << QString::number(config.imageMaxTokens);
-		if (!config.mtpDraftPath.isEmpty()) {
+		if (config.selfSpec) {
+			arguments << "--spec-type" << "ngram-simple" << "--spec-ngram-simple-size-m"
+				  << QString::number(config.mtpDraftMax);
+		} else if (!config.mtpDraftPath.isEmpty()) {
 			arguments << "--spec-type" << "draft-mtp" << "--spec-draft-model"
-				  << QFileInfo(config.mtpDraftPath).absoluteFilePath() << "--spec-draft-n-max" << "3"
-				  << "--spec-draft-ngl" << QString::number(config.gpuLayers);
+				  << QFileInfo(config.mtpDraftPath).absoluteFilePath() << "--spec-draft-n-max"
+				  << QString::number(config.mtpDraftMax) << "--spec-draft-ngl"
+				  << QString::number(config.gpuLayers);
 		}
 
 		// Explicit resource and endpoint settings must not be overridden by

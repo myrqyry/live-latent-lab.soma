@@ -56,6 +56,14 @@ public:
 		title->setFont(font);
 		header->addWidget(title);
 		header->addStretch();
+		auto *inspect = new QToolButton(this);
+		inspect->setText("Inspect");
+		inspect->setObjectName("soma-copilot-inspect-program");
+		inspect->setAccessibleName("Inspect program scene");
+		inspect->setToolTip("Capture a local program scene summary without sending it to a model");
+		inspect->setEnabled(bool(current_));
+		header->addWidget(inspect);
+		connect(inspect, &QToolButton::clicked, this, [this] { inspectProgram(); });
 		transcriptButton_ = new QToolButton(this);
 		transcriptButton_->setText("Attach");
 		transcriptButton_->setObjectName("soma-copilot-transcript");
@@ -84,6 +92,16 @@ public:
 		transcriptButton_->setPopupMode(QToolButton::MenuButtonPopup);
 		transcriptButton_->setToolTip("Attach transcript · menu for saved highlights and OBS diagnostics");
 
+		auto *navigate = new QToolButton(this);
+		navigate->setText("Go to");
+		navigate->setObjectName("soma-copilot-navigate");
+		navigate->setAccessibleName("Go to Soma view");
+		navigate->setToolTip("Open a Soma view by name");
+		header->addWidget(navigate);
+		connect(navigate, &QToolButton::clicked, this, [this] {
+			if (onNavigate)
+				onNavigate();
+		});
 		auto *settings = new QToolButton(this);
 		settings->setText("Model");
 		settings->setObjectName("soma-copilot-model");
@@ -316,6 +334,7 @@ public:
 				button->setVisible(available);
 	}
 	std::function<void(bool)> onSetup;
+	std::function<void()> onNavigate;
 	std::function<soma::Perception()> onDiscover;
 	std::function<QJsonArray()> onHighlightSnapshot;
 	std::function<QString(const QJsonArray &, const QJsonArray &, QWidget *, std::function<bool()>,
@@ -543,6 +562,19 @@ private:
 		dialog->resize(560, 400);
 		dialog->open();
 	}
+	void inspectProgram()
+	{
+		if (!current_ || !runtime_->active())
+			return;
+		const auto uuid = current_();
+		const auto summary = soma::quick_program_review(uuid);
+		if (summary.isEmpty() || current_() != uuid) {
+			bubble("Program inspection", "Program scene unavailable. Quick inspection is not available in Studio Mode.");
+			return;
+		}
+		// Display only: no prompt, attachment, history entry, or change to an outstanding review.
+		bubble("Program inspection", summary);
+	}
 	void captureScene()
 	{
 		if (!capture_->isEnabled() || stamp_ != provider_->stamp() || !current_ || !obs_initialized())
@@ -617,6 +649,7 @@ private:
 		label->setObjectName("soma-copilot-message");
 		label->setTextFormat(Qt::PlainText);
 		label->setWordWrap(true);
+		label->setVisible(!text.isEmpty());
 		label->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
 		label->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
 		v->addWidget(label);
@@ -706,9 +739,8 @@ private:
 		for (auto *suggest : welcome_->findChildren<QPushButton *>())
 			suggest->setToolTip(provider_->ready() ? QString() : "Connect a model first to send prompts.");
 		if (cardStatus_ && review_.pending())
-			cardStatus_->setText(QString("Review before applying · expires in %1 s.\n%2")
-						     .arg((review_.remainingMs() + 999) / 1000)
-						     .arg(review_.description()));
+			cardStatus_->setText(QString("Review before applying · expires in %1 s.")
+						     .arg((review_.remainingMs() + 999) / 1000));
 		if (confirm_)
 			confirm_->setEnabled(
 				(confirm_->objectName() == "soma-copilot-save-montage" || review_.pending()) &&
@@ -727,6 +759,7 @@ private:
 		confirm_.clear();
 		dismiss_.clear();
 		cardStatus_.clear();
+		reviewDiff_.clear();
 	}
 	void retire(const QString &why)
 	{
@@ -752,7 +785,14 @@ private:
 			return;
 		}
 		collection_ = snapshot.collection;
-		auto *card = bubble("Soma · Proposed changes", review_.description());
+		auto *card = bubble("Soma · Proposed changes", {});
+		reviewDiff_ = new QLabel(review_.activeReviewText(), body_);
+		reviewDiff_->setObjectName("soma-copilot-review-diff");
+		reviewDiff_->setTextFormat(Qt::PlainText);
+		reviewDiff_->setWordWrap(true);
+		reviewDiff_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+		reviewDiff_->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
+		card->addWidget(reviewDiff_);
 		cardStatus_ = new QLabel("Review before applying.", body_);
 		cardStatus_->setObjectName("soma-copilot-review-status");
 		cardStatus_->setTextFormat(Qt::PlainText);
@@ -789,7 +829,8 @@ private:
 			if (result != "verified" || !review_.pending())
 				closeCard(result == "verified" ? "Applied · verified" : result);
 			else {
-				cardStatus_->setText("Step verified. Next: " + review_.description());
+				if (reviewDiff_)
+					reviewDiff_->setText(review_.activeReviewText());
 				confirm_->setText("Apply next");
 			}
 			// A confirmed result is distinct from a proposal in later context.
@@ -1152,7 +1193,7 @@ private:
 	QByteArray image_;
 	QString imageName_, captureUuid_;
 	QLabel *status_;
-	QPointer<QLabel> cardStatus_;
+	QPointer<QLabel> cardStatus_, reviewDiff_;
 	QPointer<QPushButton> confirm_, dismiss_;
 	QJsonArray history_;
 	soma::WorkflowReview review_;

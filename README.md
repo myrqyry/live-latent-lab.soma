@@ -27,12 +27,32 @@ are optional. No model downloads, automatic GPU resource scheduler,
 autonomous agent actions or complete Stagehand migration are implemented yet.
 
 The dock has five top-level workspaces. Use the secondary selector to
-switch between views within a workspace. Inspect, Generate context and
+switch between views within a workspace. **Go to** in Copilot opens a
+searchable list of Soma views; **Ctrl+K** (**Cmd+K** on macOS) opens it
+whenever the Soma dock has focus. Type a view or workspace name, use
+the arrow keys and **Enter**, or press **Esc** to dismiss. Navigation
+does not run a tool, apply a proposal, or send the composer draft.
+
+Inspect, Generate context and
 agent recall show readable reviews first; Show exact data / request exposes
 the original snapshot, prepared prompt or complete prepared message array.
 Both views share the same captured context and expiry, with explicit copy
 controls. No additional capture or inference occurs when switching the review
 representation.
+
+In **Chat → Copilot**, reviewed OBS changes appear inline. Program scene,
+mute, volume, visibility, and filter changes show **Current** and
+**Proposed** values captured for that review. Transform and creation
+proposals display the affected fields or setup details. For several
+changes, the card shows one numbered step at a time. **Apply** checks the
+live target before changing it and confirms the result by reading it
+back. **Dismiss** leaves the pending step unapplied.
+
+The **Inspect** button in the Copilot header captures the current program
+scene and up to 12 public source placements, with their visibility and
+group paths. The snapshot stays in the dock: it is not attached, put in
+model history, or sent to a provider. Click **Inspect** again for a fresh
+snapshot. Quick program inspection is unavailable in Studio Mode.
 
 | Workspace | Views |
 | --- | --- |
@@ -517,7 +537,10 @@ The assistant accepts one JSON proposal by default, or up to four independent ac
 
 A proposal is not execution. The review displays the concrete target and
 change; Confirm and apply is a distinct, single-use action with a 30-second
-deadline. Unsupported, malformed, no-op and stale proposals are rejected.
+deadline. Discarding a proposal or replacing the question after review
+carries the rejected validated actions and prior question as bounded,
+untrusted revision context into the next proposal request within the same
+mode/provider context. Unsupported, malformed, no-op and stale proposals are rejected.
 Targets are resolved by UUID and live inventory. Scene items additionally
 require their owning scene and exact item ID; filters require their
 attached parent and filter UUID. Each reviewed state is rechecked before
@@ -1390,13 +1413,19 @@ Gemma input ordering follows the official guidance: images before
 the question, audio after it. Up to four media items, with one
 aggregate 180000-byte raw budget and 256 KiB encoded JSON limit.
 
-Models also exposes optional MTP drafter GGUF and dynamic image
-token cap settings. Leave the drafter blank for standard decoding.
-Use the matching MTP checkpoint and a compatible runtime; Soma
-passes draft-mtp, three draft tokens and the explicit selected GPU
-layer setting to the drafter. No fallback or automatic retry.
-Image cap 0 uses the model default, or choose 70–1120 tokens with a
-compatible projector. Both fields are stored per role/profile.
+Models also exposes optional MTP drafter GGUF, speculative draft token
+budget, built-in n-gram self-speculation and dynamic image token cap
+settings. Leave the drafter blank for standard decoding. Use the matching
+MTP checkpoint and a compatible runtime; Soma passes draft-mtp, the
+configured 1–64 draft budget (default three) and the explicit selected GPU
+layer setting to the drafter. Alternatively enable self-speculation with
+no separate drafter; Soma passes ngram-simple with the draft budget as the
+maximum draft m-gram length on a compatible runtime. The two speculative
+modes are mutually exclusive and are generation-only. No fallback or
+automatic retry. Completed non-streamed managed receipts show
+server-reported draft acceptance when the runtime reports it. Image cap 0
+uses the model default, or choose 70–1120 tokens with a compatible
+projector. These fields are stored per role/profile.
 The real native E2B Q4_0 + Q8_0 projector + Q8_0 MTP drafter test
 passed with 280 image tokens on b13016. MTP was slower in one longer
 CPU text measurement and faster in one short mixed-media measurement;
@@ -1914,8 +1943,11 @@ JSON budget; if not, select a tool and use the existing per-tool drafting
 path. Unknown tool names, malformed drafts and no-match responses leave
 the existing selection and arguments unchanged. Editing the request or
 draft, changing the selected tool, refreshing/disconnecting the server,
-or changing the model retires a pending draft. The model receives the
-tool definitions as untrusted data, not authorization. A successful draft
+or changing the model retires a pending draft. When arguments were
+edited after a same-tool model draft, the next per-tool argument draft
+includes a bounded JSON revision context with the previous draft and
+the edited arguments as untrusted reviewer feedback; tool definitions
+remain untrusted data, not authorization. A successful draft
 still requires explicit Review and call. Review and call displays the endpoint, exact tool name,
 and argument object; Cancel is the default. The client re-lists
 the catalog and requires the same reviewed definition before

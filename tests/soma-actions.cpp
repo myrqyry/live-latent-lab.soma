@@ -380,6 +380,32 @@ int main(int argc, char **argv)
 			return 115;
 		obs_source_release(collision);
 	}
+	{
+		const auto snap = soma::action_snapshot(inventory, {}, {});
+		const QJsonObject revision{
+			{"previous_question", "Unmute Fixture microphone"},
+			{"rejected_actions",
+			 QJsonArray{QJsonObject{{"op", "set_input_mute"}, {"target", "a1"}, {"value", false}}}}};
+		const auto baseNative = soma::action_prompt("Mute Fixture microphone", snap, false, true);
+		const auto carriedNative = soma::action_prompt("Mute Fixture microphone", snap, false, true, {}, {}, false,
+							       revision);
+		const auto baseObject = QJsonDocument::fromJson(baseNative.toUtf8()).object();
+		const auto carriedObject = QJsonDocument::fromJson(carriedNative.toUtf8()).object();
+		if (baseNative.isEmpty() || carriedNative.isEmpty() ||
+		    baseObject.value("catalog").toObject().contains("revision_context") ||
+		    carriedObject.value("catalog").toObject().value("revision_context").toObject() != revision)
+			return 240;
+		const auto carriedText =
+			soma::action_prompt("Mute Fixture microphone", snap, false, false, {}, {}, false, revision);
+		if (carriedText.isEmpty() || !carriedText.contains("\"revision_context\"") ||
+		    !carriedText.contains("Unmute Fixture microphone") ||
+		    !carriedText.contains("set_input_mute"))
+			return 241;
+		const QJsonObject huge{{"previous_question", QString(20000, 'q')}};
+		if (soma::action_prompt("Mute Fixture microphone", snap, false, true, {}, {}, false, huge) !=
+		    baseNative)
+			return 242;
+	}
 	// Optional real external provider qualification. No managed process or
 	// network fallback; test against an already-running local model server.
 	if (argc == 4 && QString::fromUtf8(argv[1]) == "--external") {
@@ -500,7 +526,7 @@ int main(int argc, char **argv)
 	if (review.prepare(R"({"op":"set_input_mute","target":"a1","value":false})", snapshot))
 		SOMA_TEST_FAIL(17);
 	if (!review.prepare(R"({"op":"set_input_mute","target":"a1","value":true})", snapshot) ||
-	    obs_source_muted(source))
+	    !review.reviewText().endsWith("Current: Unmuted\nProposed: Muted") || obs_source_muted(source))
 		SOMA_TEST_FAIL(5);
 	if (review.apply(snapshot) != "verified" || !obs_source_muted(source) ||
 	    review.apply(snapshot) != "no proposal")
@@ -688,8 +714,12 @@ int main(int argc, char **argv)
 		    captured(), true) ||
 	    !workflow.pending() || obs_sceneitem_visible(item) || obs_source_enabled(filter))
 		SOMA_TEST_FAIL(22);
+	if (!workflow.activeReviewText().startsWith("Step 1 of 2\n") ||
+	    !workflow.activeReviewText().endsWith("Current: Hidden\nProposed: Visible"))
+		SOMA_TEST_FAIL(22);
 	if (workflow.apply(captured()) != "verified" || !workflow.pending() || !obs_sceneitem_visible(item) ||
-	    obs_source_enabled(filter))
+	    obs_source_enabled(filter) || !workflow.activeReviewText().startsWith("Step 2 of 2\n") ||
+	    !workflow.activeReviewText().endsWith("Current: Disabled\nProposed: Enabled"))
 		SOMA_TEST_FAIL(23);
 	obs_source_set_enabled(filter, true);
 	if (workflow.apply(captured()) != "stale" || workflow.pending())

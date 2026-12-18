@@ -313,9 +313,18 @@ public:
 		imageBudget->setSpecialValueText("Model default");
 		imageBudget->setToolTip(
 			"Optional dynamic-resolution cap (70–1120). Requires a compatible projector and runtime.");
+		auto *draftMax = spin("MTP draft tokens", 1, 64, 3);
+		draftMax->setObjectName("soma-model-mtp-max");
+		draftMax->setToolTip(
+			"Tokens requested per verification when an MTP drafter is configured (1–64, default 3). Requires a compatible runtime; no automatic fallback.");
 		auto *noThinking = new QCheckBox("Disable reasoning (compatible servers)", this);
 		noThinking->setObjectName("soma-model-no-thinking");
 		advancedForm->addRow(noThinking);
+		auto *selfSpec = new QCheckBox("Self-speculate with n-gram history (no drafter)", this);
+		selfSpec->setObjectName("soma-model-self-spec");
+		selfSpec->setToolTip(
+			"Use the runtime's built-in ngram-simple self-speculation instead of a separate MTP drafter; the draft token budget sets the maximum draft m-gram length. Requires a compatible runtime and cannot be combined with an MTP drafter.");
+		advancedForm->addRow(selfSpec);
 		auto *importCost = new QPushButton("Import measured GPU profile", this);
 		importCost->setObjectName("soma-import-cost-profile");
 		importCost->setToolTip(
@@ -360,7 +369,7 @@ public:
 			return soma::ManagedModel::Config{
 				binary->text(),   model->text(),           layers->value(),           context->value(),
 				threads->value(), noThinking->isChecked(), role->currentIndex() == 1, projector->text(),
-				draft->text(),    imageBudget->value()};
+				draft->text(),    imageBudget->value(),    draftMax->value(),         selfSpec->isChecked()};
 		};
 		connect(importCost, &QPushButton::clicked, this, [=] {
 			const auto path = QFileDialog::getOpenFileName(this, "Import measured model receipt", {},
@@ -396,6 +405,8 @@ public:
 			projector->setText(c.projectorPath);
 			draft->setText(c.mtpDraftPath);
 			imageBudget->setValue(c.imageMaxTokens);
+			draftMax->setValue(c.mtpDraftMax);
+			selfSpec->setChecked(c.selfSpec);
 			layers->setValue(c.gpuLayers);
 			context->setValue(c.context);
 			threads->setValue(c.threads);
@@ -530,10 +541,12 @@ public:
 			for (auto *button : browseButtons)
 				button->setEnabled(!running);
 			noThinking->setEnabled(!running && !embedding);
+			selfSpec->setEnabled(!running && !embedding);
 			projector->setEnabled(!running);
 			projectorBrowse->setEnabled(!running);
 			draft->setEnabled(!running && !embedding);
 			draftBrowse->setEnabled(!running && !embedding);
+			draftMax->setEnabled(!running && !embedding);
 			imageBudget->setEnabled(!running);
 			importCost->setEnabled(!running && !embedding);
 			clearCost->setEnabled(runtime_->hasCostProfile());

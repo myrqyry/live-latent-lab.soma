@@ -19,7 +19,7 @@ mkdir -p "$work/modules" "$work/resources/soma-host-probe" "$work/bundled" "$wor
          "$work/home/config/obs-studio" "$work/home/runtime"
 chmod 700 "$work/home/runtime"
 g++ -std=c++17 -fPIC -shared -I"$sdk/include/obs" "$root/scripts/verify-assistant-host.cpp" \
-    $(pkg-config --cflags --libs Qt6Widgets Qt6Network) -L"$sdk/lib" \
+    $(pkg-config --cflags --libs Qt6Widgets Qt6Network Qt6Test) -L"$sdk/lib" \
     -Wl,-rpath,"$sdk/lib" -lobs -lobs-frontend-api -o "$work/modules/soma-host-probe.so"
 cp "$soma" "$work/modules/live-latent-lab-soma.so"
 cp "$fixture" "$work/fixture-server"

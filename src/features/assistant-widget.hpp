@@ -58,7 +58,10 @@ public:
 		multi_ = new QCheckBox("Allow a workflow (up to four actions)", this);
 		multi_->setObjectName("soma-action-multi");
 		layout->addWidget(multi_);
-		connect(multi_, &QCheckBox::toggled, this, [this] { reset(); });
+		connect(multi_, &QCheckBox::toggled, this, [this] {
+			clearRejectedProposal();
+			reset();
+		});
 		native_ = new QCheckBox("Native function calls (compatible local models)", this);
 		native_->setObjectName("soma-action-native-tools");
 		layout->addWidget(native_);
@@ -68,7 +71,10 @@ public:
 		prepareContext_ = new QPushButton("Review context before proposing", this);
 		prepareContext_->setObjectName("soma-action-prepare-context");
 		layout->addWidget(prepareContext_);
-		connect(usePerception_, &QCheckBox::toggled, this, [this] { reset(); });
+		connect(usePerception_, &QCheckBox::toggled, this, [this] {
+			clearRejectedProposal();
+			reset();
+		});
 		connect(prepareContext_, &QPushButton::clicked, this, [this] { prepareContext(); });
 		auto *skills = new SomaDomainSkillsWidget(runtime_, this);
 		layout->addWidget(skills);
@@ -77,7 +83,10 @@ public:
 		skillLabel_->setWordWrap(true);
 		skillLabel_->setTextFormat(Qt::PlainText);
 		layout->addWidget(skillLabel_);
-		connect(native_, &QCheckBox::toggled, this, [this] { reset(); });
+		connect(native_, &QCheckBox::toggled, this, [this] {
+			clearRejectedProposal();
+			reset();
+		});
 		auto *inspect = new QPushButton("Inspect available tools and targets", this);
 		layout->addWidget(inspect);
 		propose_ = new QPushButton("Propose action", this);
@@ -270,9 +279,18 @@ public:
 		receipts_->setPlaceholderText("Session workflow results");
 		receipts_->setMaximumHeight(100);
 		layout->addWidget(soma_output_panel(receipts_, "Workflow receipts", "soma-action-copy-receipts"), 1);
-		connect(question_, &QLineEdit::textChanged, this, [this] { reset(); });
-		connect(provider_, &QComboBox::currentIndexChanged, this, [this] { reset(); });
-		connect(discard, &QPushButton::clicked, this, [this] { reset(); });
+		connect(question_, &QLineEdit::textChanged, this, [this] {
+			captureRejectedProposal();
+			reset();
+		});
+		connect(provider_, &QComboBox::currentIndexChanged, this, [this] {
+			clearRejectedProposal();
+			reset();
+		});
+		connect(discard, &QPushButton::clicked, this, [this] {
+			captureRejectedProposal();
+			reset();
+		});
 		connect(inspect, &QPushButton::clicked, this, [this] {
 			reset();
 			if (snapshot_)
@@ -336,6 +354,23 @@ public:
 		refreshWorkflows();
 		sync();
 	}
+	void captureRejectedProposal()
+	{
+		if (!review_.pending() || proposedQuestion_.isEmpty() ||
+		    proposedQuestion_.toUtf8().size() > 2048)
+			return;
+		const auto recipe = review_.recipe();
+		if (recipe.isEmpty() ||
+		    QJsonDocument(recipe).toJson(QJsonDocument::Compact).size() > 4096)
+			return;
+		rejectedProposal_ = QJsonObject{{"previous_question", proposedQuestion_},
+						{"rejected_actions", recipe}};
+	}
+	void clearRejectedProposal()
+	{
+		rejectedProposal_ = {};
+		proposedQuestion_.clear();
+	}
 	void reset()
 	{
 		++generation_;
@@ -353,6 +388,7 @@ public:
 
 	void setExternalTarget(std::function<std::optional<soma::ExternalGenerationTarget>()> target)
 	{
+		clearRejectedProposal();
 		externalTarget_ = std::move(target);
 		reset();
 	}
@@ -614,7 +650,8 @@ private:
 		const auto snapshot = snapshot_();
 		const auto prompt = soma::action_prompt(
 			question_->text(), snapshot, multi_->isChecked(), native_->isChecked(),
-			soma::skill_guidance(runtime_->skills().select(question_->text())), evidence);
+			soma::skill_guidance(runtime_->skills().select(question_->text())), evidence, false,
+			rejectedProposal_);
 		if (prompt.isEmpty() || preparedLifetime_ <= 0) {
 			status_->setText("Context or catalog exceeds the action prompt budget, or is too old.");
 			return;
@@ -704,7 +741,8 @@ private:
 			contextual ? preparedPrompt_
 				   : soma::action_prompt(
 					     question_->text(), snapshot, multi, native_->isChecked(),
-					     soma::skill_guidance(runtime_->skills().select(question_->text())));
+					     soma::skill_guidance(runtime_->skills().select(question_->text())),
+					     {}, false, rejectedProposal_);
 		const auto contextRevision = contextRevision_;
 		reset();
 		contextualReview_ = contextual;
@@ -720,6 +758,7 @@ private:
 			status_->setText("Question or catalog exceeds the action prompt budget.");
 			return;
 		}
+		proposedQuestion_ = question_->text();
 		const auto request = generation_;
 		revision_ = providerRevision();
 		QPointer<SomaAssistantWidget> guard(this);
@@ -740,6 +779,7 @@ private:
 				guard->status_->setText("No valid supported action proposed. Nothing executed.");
 			else {
 				guard->reviewing_ = true;
+				guard->rejectedProposal_ = {};
 				guard->preview_->setPlainText(guard->review_.description());
 				guard->status_->setText(
 					"Review the proposed change(s). Confirm each step within 30 seconds; nothing has executed.");
@@ -804,4 +844,6 @@ private:
 	QLabel *status_, *skillLabel_, *countdown_;
 	uint64_t generation_ = 0, revision_ = 0, skillRevision_ = 0;
 	bool pending_ = false, reviewing_ = false;
+	QString proposedQuestion_;
+	QJsonObject rejectedProposal_;
 };

@@ -133,5 +133,93 @@ int main(int argc, char **argv)
 		return 10;
 	if (!corrupt.open(QIODevice::ReadOnly) || corrupt.readAll() != "bad")
 		return 11;
+	{
+		const auto budgetFile = dir.filePath("profiles-budget.json");
+		soma::ModelProfiles budget(budgetFile);
+		soma::ManagedModel::Config draft{app.applicationFilePath(), dir.filePath("draft-model.gguf"), 0,
+						 1024, 2, true};
+		if (draft.mtpDraftMax != 3 || !budget.load())
+			return 34;
+		draft.mtpDraftPath = dir.filePath("mtp.gguf");
+		draft.mtpDraftMax = 5;
+		if (!budget.save("Draft budget", draft))
+			return 35;
+		soma::ModelProfiles readBack(budgetFile);
+		if (!readBack.load() || readBack.rows().size() != 1 ||
+		    readBack.rows().first().config.mtpDraftMax != 5)
+			return 36;
+		draft.mtpDraftMax = 0;
+		if (readBack.save("Invalid low", draft))
+			return 37;
+		draft.mtpDraftMax = 65;
+		if (readBack.save("Invalid high", draft))
+			return 38;
+		draft.mtpDraftPath.clear();
+		draft.mtpDraftMax = 16;
+		draft.selfSpec = true;
+		if (!readBack.save("Self spec", draft))
+			return 44;
+		soma::ModelProfiles selfRead(budgetFile);
+		if (!selfRead.load())
+			return 45;
+		const bool selfSaved = std::any_of(selfRead.rows().begin(), selfRead.rows().end(), [](const auto &row) {
+			return row.name == "Self spec" && !row.config.embedding && row.config.selfSpec &&
+			       row.config.mtpDraftPath.isEmpty() && row.config.mtpDraftMax == 16;
+		});
+		if (!selfSaved)
+			return 46;
+		draft.mtpDraftPath = dir.filePath("mtp.gguf");
+		if (selfRead.save("Conflict", draft))
+			return 47;
+		draft.mtpDraftPath.clear();
+		draft.embedding = true;
+		if (selfRead.save("Embedding self spec", draft))
+			return 48;
+		draft.embedding = false;
+		draft.selfSpec = false;
+		draft.mtpDraftPath = dir.filePath("mtp.gguf");
+		draft.mtpDraftMax = 5;
+		QFile source(budgetFile);
+		if (!source.open(QIODevice::ReadOnly))
+			return 39;
+		auto doc = QJsonDocument::fromJson(source.readAll()).object();
+		source.close();
+		auto rows = doc.value("profiles").toArray();
+		auto first = rows.first().toObject();
+		first.remove("mtp_draft_max");
+		first.remove("self_spec");
+		doc["profiles"] = QJsonArray{first};
+		QFile oldProfile(dir.filePath("old-profile.json"));
+		if (!oldProfile.open(QIODevice::WriteOnly) || oldProfile.write(QJsonDocument(doc).toJson()) < 0 ||
+		    !oldProfile.flush())
+			return 40;
+		oldProfile.close();
+		soma::ModelProfiles legacy(dir.filePath("old-profile.json"));
+		if (!legacy.load() || legacy.rows().size() != 1 ||
+		    legacy.rows().first().config.mtpDraftMax != 3 ||
+		    legacy.rows().first().config.selfSpec)
+			return 41;
+		first["mtp_draft_max"] = QStringLiteral("five");
+		doc["profiles"] = QJsonArray{first};
+		QFile badProfile(dir.filePath("bad-profile.json"));
+		if (!badProfile.open(QIODevice::WriteOnly) || badProfile.write(QJsonDocument(doc).toJson()) < 0 ||
+		    !badProfile.flush())
+			return 42;
+		badProfile.close();
+		soma::ModelProfiles malformed(dir.filePath("bad-profile.json"));
+		if (malformed.load())
+			return 43;
+		first["mtp_draft_max"] = 5;
+		first["self_spec"] = QStringLiteral("yes");
+		doc["profiles"] = QJsonArray{first};
+		QFile badSelf(dir.filePath("bad-self-profile.json"));
+		if (!badSelf.open(QIODevice::WriteOnly) || badSelf.write(QJsonDocument(doc).toJson()) < 0 ||
+		    !badSelf.flush())
+			return 49;
+		badSelf.close();
+		soma::ModelProfiles malformedSelf(dir.filePath("bad-self-profile.json"));
+		if (malformedSelf.load())
+			return 50;
+	}
 	puts("Profiles: atomic roundtrip, bounds, corrupt preservation, scoped discovery PASS");
 }

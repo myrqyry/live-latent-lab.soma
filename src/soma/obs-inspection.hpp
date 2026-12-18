@@ -551,6 +551,46 @@ inline QString production_review(const QJsonObject &snapshot)
 	return out;
 }
 using InspectionRef = std::unique_ptr<obs_source_t, decltype(&obs_source_release)>;
+// One local, on-demand summary. Do not call provider properties or include the result in model context.
+inline QString quick_program_review(const QString &uuid)
+{
+	if (uuid.isEmpty() || !obs_initialized())
+		return {};
+	InspectionRef source(obs_get_source_by_uuid(uuid.toUtf8().constData()), obs_source_release);
+	const auto identity = inspection_identity(source.get());
+	auto *scene = source ? obs_scene_from_source(source.get()) : nullptr;
+	if (!scene || !inspection_valid(identity))
+		return {};
+	const auto catalog = inspection_catalog();
+	QSet<QString> publicSources;
+	for (const auto &row : catalog.rows)
+		if (row.owner.isEmpty())
+			publicSources.insert(row.uuid);
+	InspectionWalk walk{publicSources, {}};
+	inspection_walk(scene, identity.name, identity.uuid, {}, true, walk);
+	if (obs_source_removed(source.get()))
+		return {};
+
+	QStringList lines{"Program: " + review_label(identity.name)};
+	constexpr qsizetype limit = 12;
+	for (qsizetype i = 0; i < qMin(limit, walk.rows.size()); ++i) {
+		const auto row = walk.rows.at(i).toObject();
+		QStringList path;
+		for (const auto &group : row.value("group_path").toArray())
+			path.append(review_label(group.toObject().value("name").toString()));
+		path.append(review_label(row.value("name").toString()));
+		const auto state = !row.value("visible").toBool()               ? "Hidden"
+				   : !row.value("group_chain_visible").toBool() ? "Hidden by group"
+									      : "Visible";
+		lines.append(QString("%1 · %2").arg(state, path.join(" / ")));
+	}
+	if (walk.rows.isEmpty())
+		lines.append("No public placements captured.");
+	if (catalog.truncated || walk.truncated || walk.rows.size() > limit)
+		lines.append("Some placements may be omitted.");
+	lines.append("Snapshot, not live. Visibility is a placement setting. Not sent to a model.");
+	return lines.join(QChar(10));
+}
 inline InspectionRef inspection_resolve(const InspectionTarget &selected, const InspectionCatalog &catalog)
 {
 	if (!obs_initialized() || !inspection_valid(selected))

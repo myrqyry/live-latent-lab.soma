@@ -539,6 +539,27 @@ int main(int argc, char **argv)
 	    !expanded->value("possibly_truncated").toBool() ||
 	    QJsonDocument(*expanded).toJson().contains("Private microphone"))
 		return 25;
+	const auto readsBeforeQuick = propertyReads;
+	const auto quick = soma::quick_program_review(sceneTarget.uuid);
+	if (!quick.contains("Program: Fixture scene") ||
+	    !quick.contains("Hidden by group · Nested fixture / Visible microphone") ||
+	    !quick.contains("Some placements may be omitted.") || quick.contains("Private microphone") ||
+	    quick.contains("SECRET_FIXTURE_VALUE") || propertyReads != readsBeforeQuick ||
+	    !soma::quick_program_review("not-a-scene").isEmpty() ||
+	    !soma::quick_program_review(selected.uuid).isEmpty())
+		return 98;
+	QVector<obs_sceneitem_t *> extras;
+	for (int i = 0; i < 14; ++i) {
+		auto *extra = obs_scene_add(scene, source);
+		if (!extra)
+			return 99;
+		extras.append(extra);
+	}
+	const auto capped = soma::quick_program_review(sceneTarget.uuid);
+	for (auto *extra : extras)
+		obs_sceneitem_remove(extra);
+	if (capped.count(" · ") != 12 || !capped.contains("Some placements may be omitted."))
+		return 99;
 	auto perf = soma::inspection_performance();
 	if (perf.value("video_available").toBool() || !perf.value("audio_available").toBool() ||
 	    perf.value("sample_rate_hz").toInt() != 48000)

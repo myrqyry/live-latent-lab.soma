@@ -488,6 +488,11 @@ public:
 		if (cost->decodeTokensPerSecond)
 			line += QString(" · %1 tok/s decode (server reported)")
 					.arg(*cost->decodeTokensPerSecond, 0, 'f', 1);
+		if (cost->draftTokens && cost->draftAcceptedTokens)
+			line += QString(" · %1/%2 draft tokens accepted (%3%, server reported)")
+					.arg(*cost->draftAcceptedTokens)
+					.arg(*cost->draftTokens)
+					.arg(100.0 * (*cost->draftAcceptedTokens) / (*cost->draftTokens), 0, 'f', 1);
 		return line;
 	}
 	void stopManaged() { managed_.stop(); }

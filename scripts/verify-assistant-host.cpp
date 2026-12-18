@@ -15,6 +15,10 @@
 #include <QDoubleSpinBox>
 #include <QApplication>
 #include <QDockWidget>
+#include <QDialog>
+#include <QKeyEvent>
+#include <QShortcut>
+#include <QTest>
 #include <QTabWidget>
 #include <QEventLoop>
 #include <QMessageBox>
@@ -1679,6 +1683,16 @@ bool mcpControls(QMainWindow *main, bool actual = false)
 		return failure(__LINE__);
 	if (!include->isChecked() || field->text() != "native MCP fixture")
 		return failure(__LINE__);
+	if (!actual) {
+		field->setText("reviewed native MCP fixture");
+		if (!waitFor([&] { return draft->isEnabled(); }, 3000))
+			return failure(__LINE__);
+		draft->click();
+		if (!waitFor([&] { return args->toPlainText().contains("carried MCP fixture"); }, 5000) ||
+		    !status->text().contains("not executed") || calls)
+			return failure(__LINE__);
+		fprintf(stderr, "MCP revision carry: edited arguments seeded bounded revision context, no invocation PASS\n");
+	}
 	auto confirm = [&](QMessageBox::StandardButton choice) {
 		QTimer::singleShot(100, main, [choice] {
 			if (auto *b = qobject_cast<QMessageBox *>(QApplication::activeModalWidget()))
@@ -2787,6 +2801,61 @@ bool chatVoiceControls(QWidget *copilot, QPlainTextEdit *composer, QPushButton *
 		discovered && stale && inserted && guard && submitted && broadcast);
 	return discovered && stale && inserted && guard && submitted && broadcast;
 }
+bool copilotNavigation(QTabWidget *tabs, QWidget *copilot, QPlainTextEdit *composer)
+{
+	auto *content = tabs->parentWidget();
+	auto *button = copilot->findChild<QToolButton *>("soma-copilot-navigate");
+	auto *shortcut = content->findChild<QShortcut *>("soma-navigation-shortcut");
+	if (!button || !button->isVisible() || !shortcut ||
+	    shortcut->context() != Qt::WidgetWithChildrenShortcut ||
+	    shortcut->key() != QKeySequence(Qt::CTRL | Qt::Key_K)) {
+		fprintf(stderr, "COPILOT_NAVIGATION available=0\n");
+		return false;
+	}
+	auto press = [](QWidget *widget, int key) {
+		QKeyEvent event(QEvent::KeyPress, key, Qt::NoModifier);
+		QApplication::sendEvent(widget, &event);
+	};
+	composer->setPlainText("Keep the draft across navigation");
+	button->click();
+	auto *palette = content->findChild<QDialog *>("soma-navigation-palette");
+	auto *search = palette ? palette->findChild<QLineEdit *>("soma-navigation-search") : nullptr;
+	auto *results = palette ? palette->findChild<QListWidget *>("soma-navigation-results") : nullptr;
+	if (!palette || !palette->isVisible() || !search || !results || results->count() != 17)
+		return false;
+	press(search, Qt::Key_Down);
+	if (results->currentRow() != 1)
+		return false;
+	press(search, Qt::Key_Up);
+	if (results->currentRow() != 0)
+		return false;
+	search->setText("not a real view");
+	press(search, Qt::Key_Return);
+	if (results->count() || !palette->isVisible() || somaCurrentView(tabs) != "Copilot")
+		return false;
+	press(search, Qt::Key_Escape);
+	if (palette->isVisible() || somaCurrentView(tabs) != "Copilot")
+		return false;
+	composer->window()->activateWindow();
+	composer->setFocus();
+	QApplication::processEvents();
+	QTest::keyClick(composer, Qt::Key_K, Qt::ControlModifier);
+	if (!waitFor([&] { return palette->isVisible(); }, 1000)) {
+		fprintf(stderr, "COPILOT_NAVIGATION shortcut did not open the palette\n");
+		return false;
+	}
+	search->setText("inspect CONTEXT");
+	if (results->count() != 1 || !results->currentItem() ||
+	    !results->currentItem()->text().contains("Inspect"))
+		return false;
+	press(search, Qt::Key_Return);
+	const bool ok = !palette->isVisible() && somaCurrentView(tabs) == "Inspect" &&
+			somaSelectView(tabs, "Copilot") &&
+			composer->toPlainText() == "Keep the draft across navigation";
+	composer->clear();
+	fprintf(stderr, "COPILOT_NAVIGATION available=1 keyboard=%d\n", ok);
+	return ok;
+}
 bool copilotControls(QMainWindow *main, obs_scene_t *scene)
 {
 	auto *tabs = main->findChild<QTabWidget *>("soma-workspaces");
@@ -2810,9 +2879,11 @@ bool copilotControls(QMainWindow *main, obs_scene_t *scene)
 	const bool floated = chatDock->isFloating();
 	const auto oldGeometry = chatDock->geometry();
 	chatDock->setFloating(true);
-	chatDock->resize(350, 550);
+	chatDock->resize(320, 550);
 	chatDock->show();
 	QApplication::processEvents();
+	if (!copilotNavigation(tabs, copilot, composer))
+		return false;
 	auto *port = main->findChild<QSpinBox *>("soma-generation-port");
 	auto *model = main->findChild<QLineEdit *>("soma-generation-model");
 	auto *key = main->findChild<QLineEdit *>("soma-generation-key");
@@ -3284,6 +3355,45 @@ bool copilotControls(QMainWindow *main, obs_scene_t *scene)
 	if (!original)
 		return false;
 	const auto before = program();
+	auto *inspect = copilot->findChild<QToolButton *>("soma-copilot-inspect-program");
+	if (!inspect || !inspect->isVisible() || !inspect->isEnabled()) {
+		fprintf(stderr, "COPILOT_QUICK_INSPECT available=0\n");
+		return false;
+	}
+	using Source = std::unique_ptr<obs_source_t, decltype(&obs_source_release)>;
+	Source shown(obs_source_create("color_source_v3", "Soma quick inspect visible fixture", nullptr, nullptr),
+		     obs_source_release);
+	Source hidden(obs_source_create("color_source_v3", "Soma quick inspect hidden fixture", nullptr, nullptr),
+		      obs_source_release);
+	auto *activeScene = obs_scene_from_source(original.get());
+	if (!shown || !hidden || !activeScene)
+		return false;
+	auto *shownItem = obs_scene_add(activeScene, shown.get());
+	auto *hiddenItem = obs_scene_add(activeScene, hidden.get());
+	if (!shownItem || !hiddenItem)
+		return false;
+	obs_sceneitem_set_visible(hiddenItem, false);
+	const QString localDraft = "Retain my existing draft";
+	composer->setPlainText(localDraft);
+	inspect->click();
+	bool captured = false;
+	for (const auto *label : copilot->findChildren<QLabel *>("soma-copilot-message")) {
+		const auto text = label->text();
+		captured = captured || (label->textFormat() == Qt::PlainText && text.contains(before) &&
+					text.contains("Visible · Soma quick inspect visible fixture") &&
+					text.contains("Hidden · Soma quick inspect hidden fixture") &&
+					text.contains("Not sent to a model"));
+	}
+	const bool localOnly = !requests && composer->toPlainText() == localDraft && program() == before &&
+			       obs_sceneitem_visible(shownItem) && !obs_sceneitem_visible(hiddenItem);
+	obs_sceneitem_remove(hiddenItem);
+	obs_sceneitem_remove(shownItem);
+	obs_source_remove(shown.get());
+	obs_source_remove(hidden.get());
+	composer->clear();
+	fprintf(stderr, "COPILOT_QUICK_INSPECT available=1 captured=%d local_only=%d\n", captured, localOnly);
+	if (!captured || !localOnly)
+		return false;
 	const auto oldPort = port->value();
 	const auto oldModel = model->text(), oldKey = key->text();
 	port->setValue(server.serverPort());
@@ -3350,7 +3460,16 @@ bool copilotControls(QMainWindow *main, obs_scene_t *scene)
 	}
 	if (ok) {
 		auto *countdown = copilot->findChild<QLabel *>("soma-copilot-review-status");
-		ok = countdown && countdown->text().contains("expires in");
+		auto *diff = copilot->findChild<QLabel *>("soma-copilot-review-diff");
+		const bool preview = diff && diff->isVisible() && diff->wordWrap() &&
+				     diff->width() <= messages->viewport()->width() &&
+				     diff->textFormat() == Qt::PlainText &&
+				     diff->text().contains("Current: " + before) &&
+				     diff->text().contains("Proposed: " + targetName);
+		fprintf(stderr, "COPILOT_INLINE_REVIEW preview=%d unchanged=%d width=%d\n", preview,
+			program() == before, chatDock->width());
+		ok = preview && countdown && countdown->text().contains("expires in") &&
+		     !countdown->text().contains("Switch program");
 		if (!ok)
 			return false;
 		if (qEnvironmentVariableIntValue("SOMA_COPILOT_EXPIRY") == 1) {
@@ -3388,7 +3507,8 @@ bool copilotControls(QMainWindow *main, obs_scene_t *scene)
 		copilot->grab().save(QFileInfo(qEnvironmentVariable("SOMA_HOST_RECEIPT")).absolutePath() +
 				     "/copilot.png");
 		copilot->findChild<QPushButton *>("soma-copilot-apply")->click();
-		ok = waitFor([&] { return program() == targetName; }, 3000);
+		ok = waitFor([&] { return program() == targetName; }, 3000) &&
+		     countdown->text() == "Applied · verified";
 	}
 	if (ok) {
 		auto *attach = copilot->findChild<QToolButton *>("soma-copilot-capture");

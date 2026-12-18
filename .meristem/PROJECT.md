@@ -82,9 +82,8 @@ to Stagehand; keep Stagehand working until replacement workflows are qualified.
   [Chimera qualification](../docs/CHIMERA_QUALIFICATION.md). For native changes,
   check callbacks and the staged module in an isolated test profile. Report fixture,
   real-provider, and live-use evidence separately.
-- [Stagehand parity](../docs/STAGEHAND_PARITY.md) owns migration scope and gaps;
-  [active work](../ACTIVE_WORK.md) owns the current handoff. Earlier Meristem
-  checkpoint notes are retained in Git history at `1162d20`.
+- [Stagehand parity](../docs/STAGEHAND_PARITY.md) owns migration scope and gaps.
+  Development checkpoint notes are not part of the public source distribution.
 
 ## Open structural uncertainty
 

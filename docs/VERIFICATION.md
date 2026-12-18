@@ -1856,7 +1856,7 @@ streaming or recording session.
 
 From the existing GGUF Specialists checkout:
 
-    cd "$HOME/loam/gguf-specialists"
+    cd <local-gguf-specialists-checkout>
     root=<local-model-storage>/benchmarks/llama.cpp
     findmnt -T "$root"
 
@@ -1932,3 +1932,75 @@ No fresh shared-package build, live OBS installation, hardware GPU
 timing, model profiling, Windows/macOS execution or publication.
 The source-archive test verifies explicit synthetic exclusion canaries,
 not a comprehensive secret scan.
+
+## SoloSpec-inspired inference receipts and MCP draft carry
+
+December 18, 2026. Extracted transferable mechanisms from the
+SoloSpec paper (arXiv:2612.23239) without integrating a new runtime:
+server-reported MTP draft acceptance parsing in the managed cost
+receipt, a configurable 1–64 MTP draft token budget (default 3)
+persisted as optional profile field mtp_draft_max, and bounded MCP
+revision carry for edited same-tool argument drafts. No paper algorithm
+was reimplemented in Soma; LoRA self-drafting remains a runtime concern.
+The inspected llama.cpp speculative documentation lists draft-mtp,
+draft-simple, draft-eagle3, draft-dflash, draft-dspark and n-gram modes,
+not a SoloSpec-style LoRA self-draft runtime flag, so no such flag was
+invented or passed.
+
+Draft acceptance parsing accepts only paired integral timings.draft_n
+and timings.draft_n_accepted with draft_n > 0 and accepted <= generated;
+malformed, partial, negative, fractional or inverted values are absent.
+The last managed status adds accepted/generated and percentage when
+valid. Existing profile JSON without mtp_draft_max loads with default 3;
+malformed or out-of-range saved values are rejected without rewriting.
+Managed launch rejects a budget outside 1–64 and passes the configured
+--spec-draft-n-max to the separate draft-mtp drafter. Models exposes the
+control only outside running/embedding roles, preserves it in role drafts,
+and CLI save/list/schema expose mtp_draft_max.
+
+MCP per-tool argument drafting carries previous_draft and
+reviewed_arguments only when both are bounded JSON objects, differ, stay
+within 12,000 compact bytes, and belong to the same selected tool. The
+revision context is labeled untrusted reviewer feedback; invalid,
+unchanged, oversized or cross-tool drafts do not carry. Tool, endpoint,
+provider, model, question or connection changes clear the carry; edits
+to arguments keep it. Assistant proposal review similarly captures the
+rejected validated action recipe and prior question when discarded or
+when the question changes during review; bounded revision_context is
+added to the next JSON/native action prompt, cleared on successful new
+proposal preparation and on mode/provider/external-target changes, and
+dropped if it would exceed the existing 12,000-byte catalog budget.
+
+A generation-only self-speculation option selects the compatible runtime's
+built-in ngram-simple mode with no separate draft model and passes the
+draft budget as --spec-ngram-simple-size-m. It is mutually exclusive with
+MTP drafter and embedding roles; profile field self_spec defaults false
+for old profiles. MTP drafter remains draft-mtp with --spec-draft-n-max.
+
+Native build and full CTest 29/29 passed (41.23 seconds, zero skips),
+including new profile backward-compatibility/bounds/conflict, managed
+launch argument/budget/self-spec/conflict, cost receipt parsing/status,
+MCP and Assistant carry prompt/widget and dock role-preservation/profile-save
+assertions. CLI contract passed. Custom isolated OBS assistant-host
+qualification (/tmp/soma-assistant-host.g4xhFZ) passed with receipt
+`PASS` and host.log line `MCP revision carry: edited arguments seeded
+bounded revision context, no invocation PASS`. Upstream llama.cpp
+server-common/server-task source confirmed timings.draft_n and
+timings.draft_n_accepted are emitted inside the response timings object
+and common/speculative.cpp maps ngram-simple draft length to
+ngram_simple.size_m; local strace execve logs (/tmp/soma-mtp-strace.log,
+/tmp/soma-spec-strace.log) confirmed managed children receive
+`--spec-draft-n-max 5` for draft-mtp and `--spec-type ngram-simple
+--spec-ngram-simple-size-m 16` for self-spec. Layout 2/2, buildspec 3/3,
+dependency cache 7/7 and source-package checks passed. Evidence uses
+the deterministic loopback fixture, not a real MTP/n-gram runtime
+measurement or GPU benchmark. User-authorized installation into the
+Linux user OBS plugin directory replaced only the module (previous
+SHA-256 68b2ef60709bdf27b6854d865362714dd93efdceae5146b3844e50c9196c84f7
+backed up outside the plugin path), locale and license notices with
+exact stage bytes; installed module SHA-256 is
+ec0e1b47ac704338380a02f37fb225ab867158bfcf923d79731cb373ff7baa78.
+ldd resolution, module registration/locale against installed bytes and
+all stage/installed byte comparisons passed. OBS was running, so that
+process keeps the previous module until restart; stale data/effects
+files and user profiles were left untouched.

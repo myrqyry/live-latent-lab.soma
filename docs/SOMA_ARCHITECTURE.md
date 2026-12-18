@@ -476,8 +476,11 @@ implementation linked into the shipped Soma module.
 
 Synapse owns the last successful non-streamed managed text cost receipt
 for the current healthy generation revision. It exposes elapsed latency,
-optional server token counts and optional server-reported decode rate to
-Models. These are not stream timing or whole-system benchmarks.
+optional server token counts, optional server-reported decode rate and
+optional server-reported draft acceptance counts from timings.draft_n and
+timings.draft_n_accepted, only when both are valid integers and accepted
+does not exceed generated, to Models. These are not stream timing or
+whole-system benchmarks.
 
 The explicit profiling mode of soma-dispatch-test runs three bounded
 text requests against a trusted local executable and GGUF with reasoning
@@ -741,12 +744,17 @@ runtime declaration from absent metadata, not model semantic ability.
 No extra network polling, provider substitution or automatic routing.
 
 Optional generation MTP drafter has a separate absolute readable GGUF
-path distinct from model/projector, no embedding role, fixed draft
-budget three, and draft GPU layers equal the explicit target selection.
+path distinct from model/projector, no embedding role, a configurable
+draft budget from 1 to 64 (default three), and draft GPU layers equal
+the explicit target selection. Alternatively an explicit self-speculation
+flag selects the compatible runtime's built-in ngram-simple mode with no
+separate drafter and passes the same budget as its maximum draft m-gram
+length; it is generation-only and mutually exclusive with an MTP drafter.
 Image token limit defaults to zero (model default); explicit 70–1120
 requires a projector. Version-one profile JSON stores optional fields
-mtp_draft and image_max_tokens; old profiles read with empty/zero
-defaults. Resource settings remain explicit, no silent CPU fallback.
+mtp_draft, mtp_draft_max, self_spec and image_max_tokens; old profiles
+read with empty/zero/false defaults and draft budget three. Resource
+settings remain explicit, no silent CPU fallback.
 The b13016 prerelease is qualified separately; older selected servers
 may reject new options and report startup failure. No MTP performance
 guarantee or native tool dispatch.
@@ -949,8 +957,14 @@ readback checks; no additional mutation authority is introduced.
 No call result is sent back for recursive tool execution. No native
 tool exposure through ordinary chat, agents, peer inference or
 memory. Free text and malformed native outputs are not silently
-retried as JSON proposals. Prompt policy is not a security boundary;
-actual model misinterpretations require human review.
+retried as JSON proposals. Discarding a reviewed proposal or editing
+the question while a review is pending retains its validated actions
+and prior question as bounded revision_context in the next prompt;
+provider, native/JSON mode, workflow mode, perception-context mode and
+external-target changes clear it, and oversized revision context is
+dropped rather than blocking an otherwise valid prompt. Prompt policy
+is not a security boundary; actual model misinterpretations require
+human review.
 
 
 ## Stagehand domain guidance
@@ -1160,9 +1174,12 @@ not proof that no external action ran.
 SomaMcpWidget owns the connection and selected tool. Local model
 drafting supplies a selected definition and explicit question only;
 returned JSON object is editable, never dispatched automatically.
-This foreground path alone requests JSON-object response format and
-temperature zero; ordinary chat defaults and native OBS function
-calling are unchanged.
+For repeated per-tool argument drafting after a same-tool model draft,
+edited arguments produce a bounded revision context containing the
+previous draft and reviewed arguments as untrusted feedback; invalid,
+oversized, unchanged or cross-tool drafts do not carry. This foreground
+path alone requests JSON-object response format and temperature zero;
+ordinary chat defaults and native OBS function calling are unchanged.
 Epoch, client revision and selected provider revision bind completion.
 The shared foreground provider control selects the managed or existing
 Connections model without changing the MCP endpoint. External drafting

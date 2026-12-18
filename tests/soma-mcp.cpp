@@ -57,6 +57,40 @@ int main(int argc, char **argv)
 	    !soma::mcp_selection_prompt(" ", catalog).isEmpty() ||
 	    !soma::mcp_selection_prompt("question", {}).isEmpty())
 		return 74;
+	if (!soma::mcp_revision_carry(R"({"text":"same"})", R"({"text": "same"})").isEmpty() ||
+	    !soma::mcp_revision_carry("not JSON", R"({"text":"x"})").isEmpty() ||
+	    !soma::mcp_revision_carry(R"({"text":"x"})", "[]").isEmpty() ||
+	    !soma::mcp_revision_carry(QString(8200, 'x'), R"({"text":"x"})").isEmpty() ||
+	    !soma::mcp_revision_carry(R"({"text":"x"})", QJsonDocument(QJsonObject{{"text", QString(8200, 'y')}})
+							 .toJson(QJsonDocument::Compact))
+		     .isEmpty())
+		return 75;
+	const auto carry =
+		soma::mcp_revision_carry(R"({"text":"rejected"})", R"({"text":"reviewed","count":2})");
+	if (carry.isEmpty() || carry.value("previous_draft").toObject().value("text") != "rejected" ||
+	    carry.value("reviewed_arguments").toObject().value("text") != "reviewed" ||
+	    carry.value("reviewed_arguments").toObject().value("count") != 2)
+		return 76;
+	const auto schema = QString::fromUtf8(
+		QJsonDocument(catalog[1].toObject()).toJson(QJsonDocument::Compact));
+	const auto basePrompt = soma::mcp_argument_prompt(schema, "Echo hello");
+	if (basePrompt.isEmpty() || basePrompt.contains("Revision context") ||
+	    !basePrompt.contains("untrusted") || !basePrompt.contains("Echo hello") ||
+	    !soma::mcp_argument_prompt("", "Echo hello").isEmpty() ||
+	    !soma::mcp_argument_prompt(schema, " ").isEmpty() ||
+	    !soma::mcp_argument_prompt(schema, QString(3000, 'q')).isEmpty() ||
+	    !soma::mcp_argument_prompt(QString(9000, 's'), "Echo hello").isEmpty())
+		return 77;
+	auto withCarry = carry;
+	withCarry["tool"] = "echo";
+	const auto carriedPrompt = soma::mcp_argument_prompt(schema, "Echo hello", withCarry);
+	if (carriedPrompt.isEmpty() || !carriedPrompt.contains("Revision context") ||
+	    !carriedPrompt.contains("reviewed_arguments") || !carriedPrompt.contains("untrusted") ||
+	    !carriedPrompt.contains("\"tool\":\"echo\""))
+		return 78;
+	if (!soma::mcp_argument_prompt(schema, "Echo hello", QJsonObject{{"too_large", QString(13000, 'x')}})
+		     .isEmpty())
+		return 79;
 	if (argc == 2) {
 		if (!client.connectTo(QString::fromUtf8(argv[1])) || !waitFor([&] { return !client.busy(); }) ||
 		    !client.ready() || client.tools().size() != 2)

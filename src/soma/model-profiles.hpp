@@ -150,7 +150,8 @@ public:
 				row.value("gpu_layers").toInt(-1),  row.value("context").toInt(-1),
 				row.value("threads").toInt(-1),     row.value("no_thinking").toBool(),
 				row.value("embedding").toBool(),    row.value("projector").toString(),
-				row.value("mtp_draft").toString(),  row.value("image_max_tokens").toInt(0)};
+				row.value("mtp_draft").toString(),  row.value("image_max_tokens").toInt(0),
+				row.value("mtp_draft_max").toInt(3), row.value("self_spec").toBool()};
 			const auto name = row.value("name").toString();
 			if (!valid(name, cfg) || !row.value("no_thinking").isBool() ||
 			    !row.value("embedding").isBool() ||
@@ -159,6 +160,10 @@ public:
 			    (row.contains("image_max_tokens") &&
 			     (!row.value("image_max_tokens").isDouble() ||
 			      row.value("image_max_tokens").toDouble() != cfg.imageMaxTokens)) ||
+			    (row.contains("mtp_draft_max") &&
+			     (!row.value("mtp_draft_max").isDouble() ||
+			      row.value("mtp_draft_max").toDouble() != cfg.mtpDraftMax)) ||
+			    (row.contains("self_spec") && !row.value("self_spec").isBool()) ||
 			    std::any_of(next.begin(), next.end(), [&](const Row &r) { return r.name == name; }))
 				return fail("Invalid profile record; file preserved.");
 			next.append({name, cfg});
@@ -215,6 +220,8 @@ private:
 			(!c.embedding && QDir::isAbsolutePath(c.mtpDraftPath) && c.mtpDraftPath.size() <= 4096)) &&
 		       (c.imageMaxTokens == 0 ||
 			(!c.projectorPath.isEmpty() && c.imageMaxTokens >= 70 && c.imageMaxTokens <= 1120)) &&
+		       c.mtpDraftMax >= 1 && c.mtpDraftMax <= 64 &&
+		       (!c.selfSpec || (!c.embedding && c.mtpDraftPath.isEmpty())) &&
 		       c.gpuLayers >= 0 && c.gpuLayers <= 999 && c.context >= 512 && c.context <= 32768 &&
 		       c.threads >= 1 && c.threads <= 64;
 	}
@@ -247,6 +254,8 @@ private:
 						{"embedding", c.embedding},
 						{"projector", c.projectorPath},
 						{"mtp_draft", c.mtpDraftPath},
+						{"mtp_draft_max", c.mtpDraftMax},
+						{"self_spec", c.selfSpec},
 						{"image_max_tokens", c.imageMaxTokens}});
 		}
 		const auto data = QJsonDocument(QJsonObject{{"version", 1},

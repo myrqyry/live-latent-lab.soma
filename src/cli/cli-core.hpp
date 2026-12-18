@@ -56,7 +56,7 @@ inline const QList<Command> commands{
 	 0,
 	 {},
 	 {"name", "embedding", "executable", "model", "gpu_layers", "context", "threads", "no_thinking", "projector",
-	  "mtp_draft", "image_max_tokens"},
+	  "mtp_draft", "image_max_tokens", "mtp_draft_max", "self_spec"},
 	 false,
 	 false,
 	 true},
@@ -257,9 +257,9 @@ inline QJsonObject inputSpec(const Command &c)
 		required = {"name", "executable", "model"};
 		for (auto k : QStringList{"name", "executable", "model", "projector", "mtp_draft"})
 			fields[k] = "string";
-		for (auto k : QStringList{"gpu_layers", "context", "threads", "image_max_tokens"})
+		for (auto k : QStringList{"gpu_layers", "context", "threads", "image_max_tokens", "mtp_draft_max"})
 			fields[k] = "integer";
-		for (auto k : QStringList{"no_thinking", "embedding"})
+		for (auto k : QStringList{"no_thinking", "embedding", "self_spec"})
 			fields[k] = "boolean";
 	} else if (c.group == "agents") {
 		required = {"name", "persona"};

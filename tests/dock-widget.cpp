@@ -445,8 +445,11 @@ int main(int argc, char **argv)
 		auto *use = content->findChild<QPushButton *>("soma-model-use-candidate");
 		auto *pair = content->findChild<QPushButton *>("soma-model-use-projector");
 		auto *mtp = content->findChild<QLineEdit *>("soma-model-mtp");
+		auto *mtpMax = content->findChild<QSpinBox *>("soma-model-mtp-max");
+		auto *selfSpec = content->findChild<QCheckBox *>("soma-model-self-spec");
 		if (!advanced || !device || !pathHint || !folder || !scan || !candidates || !use || !pair || !mtp ||
-		    advanced->isChecked() || layers->isVisible())
+		    !mtpMax || !selfSpec || mtpMax->value() != 3 || selfSpec->isChecked() || advanced->isChecked() ||
+		    layers->isVisible())
 			SOMA_TEST_FAIL(211);
 		QTemporaryDir models;
 		for (auto name : {"Tiny-VL-Q4_K_M.gguf", "mmproj-Tiny-VL-F16.gguf", "Tiny-VL-MTP-Q8_0.gguf"}) {
@@ -478,9 +481,14 @@ int main(int argc, char **argv)
 		exe->setText("/fixture/generation-server");
 		weights->setText("/fixture/generation.gguf");
 		layers->setValue(99);
+		mtp->setText("/fixture/mtp.gguf");
+		mtpMax->setValue(5);
+		selfSpec->setChecked(true);
 		role->setCurrentIndex(1);
 		if (!weights->text().isEmpty() || layers->value() != 0)
 			SOMA_TEST_FAIL(81);
+		if (mtpMax->isEnabled() || mtp->isEnabled() || selfSpec->isEnabled() || selfSpec->isChecked())
+			SOMA_TEST_FAIL(320);
 		projector->setText("/fixture/mmproj.gguf");
 		exe->setText("/fixture/embedding-server");
 		weights->setText("/fixture/embedding.gguf");
@@ -489,7 +497,8 @@ int main(int argc, char **argv)
 		if (!projector->text().isEmpty())
 			SOMA_TEST_FAIL(84);
 		if (exe->text() != "/fixture/generation-server" || weights->text() != "/fixture/generation.gguf" ||
-		    layers->value() != 99)
+		    layers->value() != 99 || mtp->text() != "/fixture/mtp.gguf" || mtpMax->value() != 5 ||
+		    !mtpMax->isEnabled() || !selfSpec->isChecked() || !selfSpec->isEnabled())
 			SOMA_TEST_FAIL(82);
 		role->setCurrentIndex(1);
 		if (projector->text() != "/fixture/mmproj.gguf")
@@ -920,6 +929,29 @@ int main(int argc, char **argv)
 	skillEnable->click();
 	if (runtime->skills().select("scene").size() != 1)
 		SOMA_TEST_FAIL(112);
+	{
+		auto *discardAction = second->findChild<QPushButton *>("soma-action-discard");
+		if (!discardAction)
+			SOMA_TEST_FAIL(326);
+		actionQuestion->setText("First rejected action fixture");
+		propose->click();
+		if (!waitFor([&] { return applyAction->isEnabled(); }) ||
+		    !actionStatus->text().contains("Review the proposed"))
+			SOMA_TEST_FAIL(327);
+		discardAction->click();
+		if (applyAction->isEnabled() || actionStatus->text() != "No pending proposal.")
+			SOMA_TEST_FAIL(328);
+		actionQuestion->setText("Second carried proposal fixture");
+		if (!waitFor([&] { return propose->isEnabled(); }))
+			SOMA_TEST_FAIL(329);
+		propose->click();
+		if (!waitFor([&] { return applyAction->isEnabled(); }) || program != "scene1" ||
+		    !actionStatus->text().contains("Review the proposed"))
+			SOMA_TEST_FAIL(330);
+		discardAction->click();
+		if (applyAction->isEnabled() || program != "scene1")
+			SOMA_TEST_FAIL(331);
+	}
 	// Save a reviewed scene cue without applying it, then replay after the
 	// model has stopped. Persistent storage and the dock use identical IDs.
 	actionQuestion->setText("Switch to Second scene");
@@ -1103,6 +1135,45 @@ int main(int argc, char **argv)
 	last->click();
 	if (modelPath->text() != modelFile.fileName() || runtime->embeddingModel().running())
 		SOMA_TEST_FAIL(232);
+	{
+		auto *mtp = second->findChild<QLineEdit *>("soma-model-mtp");
+		auto *mtpMax = second->findChild<QSpinBox *>("soma-model-mtp-max");
+		auto *selfSpec = second->findChild<QCheckBox *>("soma-model-self-spec");
+		if (!mtp || !mtpMax || !selfSpec)
+			SOMA_TEST_FAIL(321);
+		role->setCurrentIndex(0);
+		exe->setText(fixture);
+		modelPath->setText(modelFile.fileName());
+		mtp->setText("/fixture/mtp.gguf");
+		mtpMax->setValue(6);
+		selfSpec->setChecked(false);
+		profileName->setText("Fixture MTP");
+		save->click();
+		soma::ModelProfiles mtpProfiles(profileDir.filePath("profiles.json"));
+		if (!mtpProfiles.load())
+			SOMA_TEST_FAIL(322);
+		const bool saved = std::any_of(mtpProfiles.rows().begin(), mtpProfiles.rows().end(), [](const auto &row) {
+			return row.name == "Fixture MTP" && !row.config.embedding && !row.config.selfSpec &&
+			       row.config.mtpDraftPath == "/fixture/mtp.gguf" && row.config.mtpDraftMax == 6;
+		});
+		if (!saved || !runtime->profiles().remove("Fixture MTP"))
+			SOMA_TEST_FAIL(323);
+		mtp->clear();
+		selfSpec->setChecked(true);
+		mtpMax->setValue(16);
+		profileName->setText("Fixture self spec");
+		save->click();
+		soma::ModelProfiles selfProfiles(profileDir.filePath("profiles.json"));
+		if (!selfProfiles.load())
+			SOMA_TEST_FAIL(324);
+		const bool savedSelf = std::any_of(selfProfiles.rows().begin(), selfProfiles.rows().end(),
+						   [](const auto &row) {
+			return row.name == "Fixture self spec" && !row.config.embedding && row.config.selfSpec &&
+			       row.config.mtpDraftPath.isEmpty() && row.config.mtpDraftMax == 16;
+		});
+		if (!savedSelf || !runtime->profiles().remove("Fixture self spec"))
+			SOMA_TEST_FAIL(325);
+	}
 	second->show();
 	auto *memoryTabs = second->findChild<QTabWidget *>();
 	somaSelectView(memoryTabs, "Local memory");

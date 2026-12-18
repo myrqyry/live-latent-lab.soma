@@ -42,6 +42,28 @@ int main(int argc, char **argv)
 		};
 		if (value("--host") != "127.0.0.1" || value("--parallel") != "1")
 			return 20;
+		if (args.contains("--spec-type")) {
+			const auto type = value("--spec-type");
+			const auto expectedType = qEnvironmentVariable("SOMA_FIXTURE_SPEC_TYPE");
+			const auto expectedMax = qEnvironmentVariable("SOMA_FIXTURE_DRAFT_MAX");
+			bool parsed = false;
+			int draftMax = 0;
+			if (type == "draft-mtp") {
+				draftMax = value("--spec-draft-n-max").toInt(&parsed);
+				if (!args.contains("--spec-draft-model") || value("--spec-draft-ngl") != value("-ngl"))
+					return 28;
+			} else if (type == "ngram-simple") {
+				draftMax = value("--spec-ngram-simple-size-m").toInt(&parsed);
+				if (args.contains("--spec-draft-model") || args.contains("--spec-draft-ngl"))
+					return 28;
+			} else {
+				return 28;
+			}
+			if (!parsed || draftMax < 1 || draftMax > 64 ||
+			    (!expectedType.isEmpty() && type != expectedType) ||
+			    (!expectedMax.isEmpty() && QString::number(draftMax) != expectedMax))
+				return 28;
+		}
 		QFile key(value("--api-key-file"));
 		if (!key.open(QIODevice::ReadOnly))
 			return 21;
@@ -90,6 +112,14 @@ int main(int argc, char **argv)
 								  ? R"({"choices":[{"message":{"content":"Agent recalled fixture"}}]})"
 							  : bytes.contains("Propose a workflow")
 								  ? R"({"choices":[{"message":{"content":"[{\"op\":\"set_current_program_scene\",\"target\":\"s2\",\"value\":true},{\"op\":\"set_scene_item_enabled\",\"target\":\"i1\",\"value\":false}]"}}]})"
+							  : bytes.contains("Propose exactly one OBS action") &&
+									  bytes.contains("\\\"request\\\":\\\"Second carried proposal fixture\\\"")
+								  ? (bytes.contains("revision_context") &&
+										     bytes.contains("First rejected action fixture") &&
+										     bytes.contains("rejected_actions") &&
+										     bytes.contains("set_current_program_scene")
+									     ? R"({"choices":[{"message":{"content":"{\"op\":\"set_current_program_scene\",\"target\":\"s2\",\"value\":true}"}}]})"
+									     : R"({"choices":[{"message":{"content":"not-json"}}]})")
 							  : bytes.contains("Propose exactly one OBS action")
 								  ? R"({"choices":[{"message":{"content":"{\"op\":\"set_current_program_scene\",\"target\":\"s2\",\"value\":true}"}}]})"
 								  : R"({"choices":[{"message":{"content":"Managed fixture response"}}]})")
@@ -174,7 +204,10 @@ int main(int argc, char **argv)
 				}
 				if (auth && chat && bytes.contains("Draft arguments ONLY for the selected MCP tool") &&
 				    bytes.contains("MCP echo fixture"))
-					body = R"({"choices":[{"message":{"content":"{\"text\":\"native MCP fixture\"}"}}]})";
+					body = bytes.contains("Revision context") &&
+							       bytes.contains("reviewed native MCP fixture")
+						       ? R"({"choices":[{"message":{"content":"{\"text\":\"carried MCP fixture\"}"}}]})"
+						       : R"({"choices":[{"message":{"content":"{\"text\":\"native MCP fixture\"}"}}]})";
 
 				if (auth && chat && bytes.contains("Design an Overlay Kit wall appearance") &&
 				    bytes.contains("Warm orbit fixture"))
@@ -411,7 +444,7 @@ int main(int argc, char **argv)
 						body = R"({"data":[{"id":"wrong-alias"}]})";
 				}
 				if (auth && chat && bytes.contains("Fast suggestion fixture"))
-					body = R"({"choices":[{"message":{"content":"Managed fixture response"}}],"usage":{"prompt_tokens":24,"completion_tokens":8},"timings":{"predicted_per_second":20.0}})";
+					body = R"({"choices":[{"message":{"content":"Managed fixture response"}}],"usage":{"prompt_tokens":24,"completion_tokens":8},"timings":{"predicted_per_second":20.0,"draft_n":180,"draft_n_accepted":41}})";
 				auto respond = [socket, body, auth] {
 					if (socket->state() != QAbstractSocket::ConnectedState)
 						return;
@@ -627,6 +660,48 @@ int main(int argc, char **argv)
 			return 8;
 		if (managed.target()->key == target->key)
 			return 9;
+		managed.stop();
+		if (!waitFor([&] { return !managed.running(); }, 5000))
+			return 42;
+		QTemporaryFile drafter;
+		if (!drafter.open() || drafter.write("GGUF", 4) != 4 || !drafter.flush())
+			return 43;
+		config.mtpDraftPath = drafter.fileName();
+		config.mtpDraftMax = 65;
+		if (managed.start(config) || !managed.status().contains("Draft token budget"))
+			return 44;
+		config.mtpDraftMax = 5;
+		qputenv("SOMA_FIXTURE_SPEC_TYPE", "draft-mtp");
+		qputenv("SOMA_FIXTURE_DRAFT_MAX", "5");
+		if (!managed.start(config) || !waitFor([&] { return managed.ready(); }, 5000))
+			return 45;
+		managed.stop();
+		if (!waitFor([&] { return !managed.running(); }, 5000))
+			return 46;
+		qunsetenv("SOMA_FIXTURE_SPEC_TYPE");
+		qunsetenv("SOMA_FIXTURE_DRAFT_MAX");
+		config.mtpDraftPath.clear();
+		config.mtpDraftMax = 16;
+		config.selfSpec = true;
+		qputenv("SOMA_FIXTURE_SPEC_TYPE", "ngram-simple");
+		qputenv("SOMA_FIXTURE_DRAFT_MAX", "16");
+		if (!managed.start(config) || !waitFor([&] { return managed.ready(); }, 5000))
+			return 47;
+		managed.stop();
+		if (!waitFor([&] { return !managed.running(); }, 5000))
+			return 48;
+		qunsetenv("SOMA_FIXTURE_SPEC_TYPE");
+		qunsetenv("SOMA_FIXTURE_DRAFT_MAX");
+		config.mtpDraftPath = drafter.fileName();
+		if (managed.start(config) || !managed.status().contains("not both"))
+			return 49;
+		config.mtpDraftPath.clear();
+		config.embedding = true;
+		if (managed.start(config) || !managed.status().contains("generation role"))
+			return 51;
+		config.embedding = false;
+		config.selfSpec = false;
+		config.mtpDraftMax = 3;
 	}
 	managed.shutdown();
 	if (managed.running() || managed.target() || managed.start(config))

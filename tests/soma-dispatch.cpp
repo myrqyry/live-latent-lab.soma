@@ -78,6 +78,10 @@ static int profileLocal(const QStringList &args)
 			sample["output_tokens"] = *cost->completionTokens;
 		if (cost->decodeTokensPerSecond)
 			sample["server_decode_tokens_per_second"] = *cost->decodeTokensPerSecond;
+		if (cost->draftTokens)
+			sample["draft_tokens"] = *cost->draftTokens;
+		if (cost->draftAcceptedTokens)
+			sample["draft_accepted_tokens"] = *cost->draftAcceptedTokens;
 		samples.append(sample);
 	}
 	gpu.stop();
@@ -274,7 +278,20 @@ int main(int argc, char **argv)
 		QJsonObject{{"usage", QJsonObject{{"prompt_tokens", -1}, {"completion_tokens", 3.5}}},
 			    {"timings", QJsonObject{{"predicted_per_second", -1}}}},
 		17);
-	CHECK(!invalid.promptTokens && !invalid.completionTokens && !invalid.decodeTokensPerSecond);
+	CHECK(!invalid.promptTokens && !invalid.completionTokens && !invalid.decodeTokensPerSecond &&
+	      !invalid.draftTokens && !invalid.draftAcceptedTokens);
+	const auto drafted = soma::LlamaClient::measure(
+		QJsonObject{{"timings", QJsonObject{{"draft_n", 180}, {"draft_n_accepted", 41}}}}, 9);
+	CHECK(drafted.draftTokens == 180 && drafted.draftAcceptedTokens == 41);
+	for (const auto &bad : {QJsonObject{{"timings", QJsonObject{{"draft_n", 10}, {"draft_n_accepted", 11}}}},
+				QJsonObject{{"timings", QJsonObject{{"draft_n", 10}, {"draft_n_accepted", -1}}}},
+				QJsonObject{{"timings", QJsonObject{{"draft_n", 10.5}, {"draft_n_accepted", 2}}}},
+				QJsonObject{{"timings", QJsonObject{{"draft_n", 10}}}},
+				QJsonObject{{"timings", QJsonObject{{"draft_n_accepted", 2}}}},
+				QJsonObject{{"timings", QJsonObject{{"draft_n", 0}, {"draft_n_accepted", 0}}}}}) {
+		const auto rejected = soma::LlamaClient::measure(bad, 4);
+		CHECK(!rejected.draftTokens && !rejected.draftAcceptedTokens);
+	}
 	CHECK(!soma::Synapse::renderBudgetPressed(0, 60, 1));
 	CHECK(!soma::Synapse::renderBudgetPressed(16000000, 0, 1));
 	CHECK(!soma::Synapse::renderBudgetPressed(16000000, 60, 0));
@@ -331,8 +348,11 @@ int main(int argc, char **argv)
 	CHECK(!runtime.chatBusy());
 	const auto measured = runtime.lastManagedCost();
 	CHECK(measured && measured->promptTokens == 24 && measured->completionTokens == 8 && measured->elapsedMs >= 0 &&
-	      measured->decodeTokensPerSecond == 20.0);
+	      measured->decodeTokensPerSecond == 20.0 && measured->draftTokens == 180 &&
+	      measured->draftAcceptedTokens == 41);
 	CHECK(runtime.managedCostStatus().contains("20.0"));
+	CHECK(runtime.managedCostStatus().contains("41/180"));
+	CHECK(runtime.managedCostStatus().contains("22.8%"));
 	// Render pressure defers only automatic work, even for CPU inference.
 	renderPressure = true;
 	CHECK(!runtime.canSuggest() && runtime.canInteract());
@@ -350,7 +370,8 @@ int main(int argc, char **argv)
 	CHECK(waitFor([&] { return foregroundUnderPressure; }));
 	const auto withoutUsage = runtime.lastManagedCost();
 	CHECK(withoutUsage && !withoutUsage->promptTokens && !withoutUsage->completionTokens &&
-	      !withoutUsage->decodeTokensPerSecond);
+	      !withoutUsage->decodeTokensPerSecond && !withoutUsage->draftTokens &&
+	      !withoutUsage->draftAcceptedTokens);
 	renderPressure = false;
 	CHECK(runtime.canSuggest());
 	runtime.stopManaged();

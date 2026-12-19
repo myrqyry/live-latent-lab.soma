@@ -47,7 +47,7 @@ jobs:
                 is_release='true'
               fi
               config_data=('codesign:false' 'notarize:false' 'package:false' 'config:RelWithDebInfo')
-              if [[ ${GITHUB_REF_NAME} =~ [0-9]+.[0-9]+.[0-9]+(-(rc|beta).+)? ]]; then
+              if [[ ${GITHUB_REF_TYPE} == tag && ${GITHUB_REF_NAME} =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(rc|beta)[0-9]+)?$ ]]; then
                 config_data[0]='codesign:true'
                 config_data[1]='notarize:true'
                 config_data[2]='package:true'
@@ -131,7 +131,8 @@ jobs:
 
       - name: Set Up Codesigning 🔑
         uses: ./.github/actions/setup-macos-codesigning
-        if: ${{ fromJSON(needs.check-event.outputs.codesign) && secrets.MACOS_SIGNING_CERT != '' }}
+        # The action checks whether its signing inputs are present.
+        if: fromJSON(needs.check-event.outputs.codesign)
         id: codesign
         with:
           codesignIdentity: ${{ secrets.MACOS_SIGNING_APPLICATION_IDENTITY }}
@@ -156,7 +157,7 @@ jobs:
         with:
           target: macos-universal
           config: ${{ needs.check-event.outputs.config }}
-          package: ${{ github.event_name != 'push' && fromJSON(needs.check-event.outputs.package) }}
+          package: ${{ fromJSON(needs.check-event.outputs.package) }}
           codesign: ${{ fromJSON(needs.check-event.outputs.codesign) && fromJSON(steps.codesign.outputs.haveCodesignIdent || 'false') }}
           codesignIdent: ${{ steps.codesign.outputs.codesignIdent }}
           installerIdent: ${{ steps.codesign.outputs.installerIdent }}

@@ -370,8 +370,7 @@ int main(int argc, char **argv)
 	CHECK(waitFor([&] { return foregroundUnderPressure; }));
 	const auto withoutUsage = runtime.lastManagedCost();
 	CHECK(withoutUsage && !withoutUsage->promptTokens && !withoutUsage->completionTokens &&
-	      !withoutUsage->decodeTokensPerSecond && !withoutUsage->draftTokens &&
-	      !withoutUsage->draftAcceptedTokens);
+	      !withoutUsage->decodeTokensPerSecond && !withoutUsage->draftTokens && !withoutUsage->draftAcceptedTokens);
 	renderPressure = false;
 	CHECK(runtime.canSuggest());
 	runtime.stopManaged();

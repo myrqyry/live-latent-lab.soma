@@ -136,8 +136,8 @@ int main(int argc, char **argv)
 	{
 		const auto budgetFile = dir.filePath("profiles-budget.json");
 		soma::ModelProfiles budget(budgetFile);
-		soma::ManagedModel::Config draft{app.applicationFilePath(), dir.filePath("draft-model.gguf"), 0,
-						 1024, 2, true};
+		soma::ManagedModel::Config draft{
+			app.applicationFilePath(), dir.filePath("draft-model.gguf"), 0, 1024, 2, true};
 		if (draft.mtpDraftMax != 3 || !budget.load())
 			return 34;
 		draft.mtpDraftPath = dir.filePath("mtp.gguf");
@@ -145,8 +145,7 @@ int main(int argc, char **argv)
 		if (!budget.save("Draft budget", draft))
 			return 35;
 		soma::ModelProfiles readBack(budgetFile);
-		if (!readBack.load() || readBack.rows().size() != 1 ||
-		    readBack.rows().first().config.mtpDraftMax != 5)
+		if (!readBack.load() || readBack.rows().size() != 1 || readBack.rows().first().config.mtpDraftMax != 5)
 			return 36;
 		draft.mtpDraftMax = 0;
 		if (readBack.save("Invalid low", draft))
@@ -195,8 +194,7 @@ int main(int argc, char **argv)
 			return 40;
 		oldProfile.close();
 		soma::ModelProfiles legacy(dir.filePath("old-profile.json"));
-		if (!legacy.load() || legacy.rows().size() != 1 ||
-		    legacy.rows().first().config.mtpDraftMax != 3 ||
+		if (!legacy.load() || legacy.rows().size() != 1 || legacy.rows().first().config.mtpDraftMax != 3 ||
 		    legacy.rows().first().config.selfSpec)
 			return 41;
 		first["mtp_draft_max"] = QStringLiteral("five");

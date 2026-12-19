@@ -581,7 +581,7 @@ inline QString quick_program_review(const QString &uuid)
 		path.append(review_label(row.value("name").toString()));
 		const auto state = !row.value("visible").toBool()               ? "Hidden"
 				   : !row.value("group_chain_visible").toBool() ? "Hidden by group"
-									      : "Visible";
+										: "Visible";
 		lines.append(QString("%1 · %2").arg(state, path.join(" / ")));
 	}
 	if (walk.rows.isEmpty())

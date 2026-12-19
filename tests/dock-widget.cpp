@@ -1152,10 +1152,11 @@ int main(int argc, char **argv)
 		soma::ModelProfiles mtpProfiles(profileDir.filePath("profiles.json"));
 		if (!mtpProfiles.load())
 			SOMA_TEST_FAIL(322);
-		const bool saved = std::any_of(mtpProfiles.rows().begin(), mtpProfiles.rows().end(), [](const auto &row) {
-			return row.name == "Fixture MTP" && !row.config.embedding && !row.config.selfSpec &&
-			       row.config.mtpDraftPath == "/fixture/mtp.gguf" && row.config.mtpDraftMax == 6;
-		});
+		const bool saved =
+			std::any_of(mtpProfiles.rows().begin(), mtpProfiles.rows().end(), [](const auto &row) {
+				return row.name == "Fixture MTP" && !row.config.embedding && !row.config.selfSpec &&
+				       row.config.mtpDraftPath == "/fixture/mtp.gguf" && row.config.mtpDraftMax == 6;
+			});
 		if (!saved || !runtime->profiles().remove("Fixture MTP"))
 			SOMA_TEST_FAIL(323);
 		mtp->clear();
@@ -1166,11 +1167,12 @@ int main(int argc, char **argv)
 		soma::ModelProfiles selfProfiles(profileDir.filePath("profiles.json"));
 		if (!selfProfiles.load())
 			SOMA_TEST_FAIL(324);
-		const bool savedSelf = std::any_of(selfProfiles.rows().begin(), selfProfiles.rows().end(),
-						   [](const auto &row) {
-			return row.name == "Fixture self spec" && !row.config.embedding && row.config.selfSpec &&
-			       row.config.mtpDraftPath.isEmpty() && row.config.mtpDraftMax == 16;
-		});
+		const bool savedSelf =
+			std::any_of(selfProfiles.rows().begin(), selfProfiles.rows().end(), [](const auto &row) {
+				return row.name == "Fixture self spec" && !row.config.embedding &&
+				       row.config.selfSpec && row.config.mtpDraftPath.isEmpty() &&
+				       row.config.mtpDraftMax == 16;
+			});
 		if (!savedSelf || !runtime->profiles().remove("Fixture self spec"))
 			SOMA_TEST_FAIL(325);
 	}

@@ -366,10 +366,18 @@ public:
 		layout->addWidget(note);
 		layout->addStretch();
 		const auto config = [=] {
-			return soma::ManagedModel::Config{
-				binary->text(),   model->text(),           layers->value(),           context->value(),
-				threads->value(), noThinking->isChecked(), role->currentIndex() == 1, projector->text(),
-				draft->text(),    imageBudget->value(),    draftMax->value(),         selfSpec->isChecked()};
+			return soma::ManagedModel::Config{binary->text(),
+							  model->text(),
+							  layers->value(),
+							  context->value(),
+							  threads->value(),
+							  noThinking->isChecked(),
+							  role->currentIndex() == 1,
+							  projector->text(),
+							  draft->text(),
+							  imageBudget->value(),
+							  draftMax->value(),
+							  selfSpec->isChecked()};
 		};
 		connect(importCost, &QPushButton::clicked, this, [=] {
 			const auto path = QFileDialog::getOpenFileName(this, "Import measured model receipt", {},

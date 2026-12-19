@@ -569,7 +569,8 @@ private:
 		const auto uuid = current_();
 		const auto summary = soma::quick_program_review(uuid);
 		if (summary.isEmpty() || current_() != uuid) {
-			bubble("Program inspection", "Program scene unavailable. Quick inspection is not available in Studio Mode.");
+			bubble("Program inspection",
+			       "Program scene unavailable. Quick inspection is not available in Studio Mode.");
 			return;
 		}
 		// Display only: no prompt, attachment, history entry, or change to an outstanding review.

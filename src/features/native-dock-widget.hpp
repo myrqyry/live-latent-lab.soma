@@ -226,20 +226,25 @@ public:
 					}
 				}
 			};
-			auto *palette = new SomaWorkspacePalette(tabs, [tabs, navigate](const QString &name) {
-				navigate(name);
-				if (auto *composer = tabs->currentWidget()->findChild<QPlainTextEdit *>(
-					    "soma-copilot-composer"))
-					composer->setFocus(Qt::ShortcutFocusReason);
-				else
-					tabs->tabBar()->setFocus(Qt::ShortcutFocusReason);
-			}, this);
+			auto *palette = new SomaWorkspacePalette(
+				tabs,
+				[tabs, navigate](const QString &name) {
+					navigate(name);
+					if (auto *composer = tabs->currentWidget()->findChild<QPlainTextEdit *>(
+						    "soma-copilot-composer"))
+						composer->setFocus(Qt::ShortcutFocusReason);
+					else
+						tabs->tabBar()->setFocus(Qt::ShortcutFocusReason);
+				},
+				this);
 			const auto navigationKey = QKeySequence(Qt::CTRL | Qt::Key_K);
 			auto *shortcut = new QShortcut(navigationKey, this);
 			shortcut->setObjectName("soma-navigation-shortcut");
 			shortcut->setContext(Qt::WidgetWithChildrenShortcut);
 			connect(shortcut, &QShortcut::activated, palette, &SomaWorkspacePalette::openPalette);
-			copilot_->onNavigate = [palette] { palette->openPalette(); };
+			copilot_->onNavigate = [palette] {
+				palette->openPalette();
+			};
 			connect(localMemory->findChild<QPushButton *>("soma-local-index-setup"), &QPushButton::clicked,
 				this, [models, navigate] {
 					navigate("Models");

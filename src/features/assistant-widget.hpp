@@ -356,15 +356,12 @@ public:
 	}
 	void captureRejectedProposal()
 	{
-		if (!review_.pending() || proposedQuestion_.isEmpty() ||
-		    proposedQuestion_.toUtf8().size() > 2048)
+		if (!review_.pending() || proposedQuestion_.isEmpty() || proposedQuestion_.toUtf8().size() > 2048)
 			return;
 		const auto recipe = review_.recipe();
-		if (recipe.isEmpty() ||
-		    QJsonDocument(recipe).toJson(QJsonDocument::Compact).size() > 4096)
+		if (recipe.isEmpty() || QJsonDocument(recipe).toJson(QJsonDocument::Compact).size() > 4096)
 			return;
-		rejectedProposal_ = QJsonObject{{"previous_question", proposedQuestion_},
-						{"rejected_actions", recipe}};
+		rejectedProposal_ = QJsonObject{{"previous_question", proposedQuestion_}, {"rejected_actions", recipe}};
 	}
 	void clearRejectedProposal()
 	{
@@ -648,10 +645,10 @@ private:
 			oldest = qMax(oldest, row.toObject().value("receipt_age_ms").toInteger());
 		preparedLifetime_ = 15000 - oldest;
 		const auto snapshot = snapshot_();
-		const auto prompt = soma::action_prompt(
-			question_->text(), snapshot, multi_->isChecked(), native_->isChecked(),
-			soma::skill_guidance(runtime_->skills().select(question_->text())), evidence, false,
-			rejectedProposal_);
+		const auto prompt =
+			soma::action_prompt(question_->text(), snapshot, multi_->isChecked(), native_->isChecked(),
+					    soma::skill_guidance(runtime_->skills().select(question_->text())),
+					    evidence, false, rejectedProposal_);
 		if (prompt.isEmpty() || preparedLifetime_ <= 0) {
 			status_->setText("Context or catalog exceeds the action prompt budget, or is too old.");
 			return;
@@ -741,8 +738,8 @@ private:
 			contextual ? preparedPrompt_
 				   : soma::action_prompt(
 					     question_->text(), snapshot, multi, native_->isChecked(),
-					     soma::skill_guidance(runtime_->skills().select(question_->text())),
-					     {}, false, rejectedProposal_);
+					     soma::skill_guidance(runtime_->skills().select(question_->text())), {},
+					     false, rejectedProposal_);
 		const auto contextRevision = contextRevision_;
 		reset();
 		contextualReview_ = contextual;

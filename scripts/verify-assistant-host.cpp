@@ -1691,7 +1691,8 @@ bool mcpControls(QMainWindow *main, bool actual = false)
 		if (!waitFor([&] { return args->toPlainText().contains("carried MCP fixture"); }, 5000) ||
 		    !status->text().contains("not executed") || calls)
 			return failure(__LINE__);
-		fprintf(stderr, "MCP revision carry: edited arguments seeded bounded revision context, no invocation PASS\n");
+		fprintf(stderr,
+			"MCP revision carry: edited arguments seeded bounded revision context, no invocation PASS\n");
 	}
 	auto confirm = [&](QMessageBox::StandardButton choice) {
 		QTimer::singleShot(100, main, [choice] {
@@ -2806,8 +2807,7 @@ bool copilotNavigation(QTabWidget *tabs, QWidget *copilot, QPlainTextEdit *compo
 	auto *content = tabs->parentWidget();
 	auto *button = copilot->findChild<QToolButton *>("soma-copilot-navigate");
 	auto *shortcut = content->findChild<QShortcut *>("soma-navigation-shortcut");
-	if (!button || !button->isVisible() || !shortcut ||
-	    shortcut->context() != Qt::WidgetWithChildrenShortcut ||
+	if (!button || !button->isVisible() || !shortcut || shortcut->context() != Qt::WidgetWithChildrenShortcut ||
 	    shortcut->key() != QKeySequence(Qt::CTRL | Qt::Key_K)) {
 		fprintf(stderr, "COPILOT_NAVIGATION available=0\n");
 		return false;
@@ -2845,8 +2845,7 @@ bool copilotNavigation(QTabWidget *tabs, QWidget *copilot, QPlainTextEdit *compo
 		return false;
 	}
 	search->setText("inspect CONTEXT");
-	if (results->count() != 1 || !results->currentItem() ||
-	    !results->currentItem()->text().contains("Inspect"))
+	if (results->count() != 1 || !results->currentItem() || !results->currentItem()->text().contains("Inspect"))
 		return false;
 	press(search, Qt::Key_Return);
 	const bool ok = !palette->isVisible() && somaCurrentView(tabs) == "Inspect" &&
@@ -3461,11 +3460,10 @@ bool copilotControls(QMainWindow *main, obs_scene_t *scene)
 	if (ok) {
 		auto *countdown = copilot->findChild<QLabel *>("soma-copilot-review-status");
 		auto *diff = copilot->findChild<QLabel *>("soma-copilot-review-diff");
-		const bool preview = diff && diff->isVisible() && diff->wordWrap() &&
-				     diff->width() <= messages->viewport()->width() &&
-				     diff->textFormat() == Qt::PlainText &&
-				     diff->text().contains("Current: " + before) &&
-				     diff->text().contains("Proposed: " + targetName);
+		const bool preview =
+			diff && diff->isVisible() && diff->wordWrap() &&
+			diff->width() <= messages->viewport()->width() && diff->textFormat() == Qt::PlainText &&
+			diff->text().contains("Current: " + before) && diff->text().contains("Proposed: " + targetName);
 		fprintf(stderr, "COPILOT_INLINE_REVIEW preview=%d unchanged=%d width=%d\n", preview,
 			program() == before, chatDock->width());
 		ok = preview && countdown && countdown->text().contains("expires in") &&

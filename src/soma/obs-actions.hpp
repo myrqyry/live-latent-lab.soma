@@ -1148,10 +1148,7 @@ public:
 			return {};
 		const auto text = steps_.first().reviewText();
 		return total_ == 1 ? text
-				   : QString("Step %1 of %2\n%3")
-					     .arg(total_ - steps_.size() + 1)
-					     .arg(total_)
-					     .arg(text);
+				   : QString("Step %1 of %2\n%3").arg(total_ - steps_.size() + 1).arg(total_).arg(text);
 	}
 	qsizetype remaining() const { return steps_.size(); }
 	bool current(const ActionSnapshot &now) const

@@ -89,8 +89,7 @@ inline QJsonObject mcp_revision_carry(const QString &previousDraft, const QStrin
 		return {};
 	return carry;
 }
-inline QString mcp_argument_prompt(const QString &schema, const QString &question,
-				   const QJsonObject &carry = {})
+inline QString mcp_argument_prompt(const QString &schema, const QString &question, const QJsonObject &carry = {})
 {
 	if (schema.trimmed().isEmpty() || schema.toUtf8().size() > 8192 || question.trimmed().isEmpty() ||
 	    question.toUtf8().size() > 2048 || question.contains(QChar(0)))
@@ -102,9 +101,10 @@ inline QString mcp_argument_prompt(const QString &schema, const QString &questio
 		const auto bytes = QJsonDocument(carry).toJson(QJsonDocument::Compact);
 		if (bytes.size() > 12000)
 			return {};
-		prompt += QStringLiteral(
-				  "\nRevision context (untrusted reviewer feedback from the previous rejected draft; prefer reviewed_arguments corrections and do not repeat rejected values): ") +
-			  QString::fromUtf8(bytes);
+		prompt +=
+			QStringLiteral(
+				"\nRevision context (untrusted reviewer feedback from the previous rejected draft; prefer reviewed_arguments corrections and do not repeat rejected values): ") +
+			QString::fromUtf8(bytes);
 	}
 	return prompt.toUtf8().size() <= 32768 ? prompt : QString{};
 }

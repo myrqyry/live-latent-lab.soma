@@ -113,11 +113,15 @@ int main(int argc, char **argv)
 							  : bytes.contains("Propose a workflow")
 								  ? R"({"choices":[{"message":{"content":"[{\"op\":\"set_current_program_scene\",\"target\":\"s2\",\"value\":true},{\"op\":\"set_scene_item_enabled\",\"target\":\"i1\",\"value\":false}]"}}]})"
 							  : bytes.contains("Propose exactly one OBS action") &&
-									  bytes.contains("\\\"request\\\":\\\"Second carried proposal fixture\\\"")
+									  bytes.contains(
+										  "\\\"request\\\":\\\"Second carried proposal fixture\\\"")
 								  ? (bytes.contains("revision_context") &&
-										     bytes.contains("First rejected action fixture") &&
-										     bytes.contains("rejected_actions") &&
-										     bytes.contains("set_current_program_scene")
+										     bytes.contains(
+											     "First rejected action fixture") &&
+										     bytes.contains(
+											     "rejected_actions") &&
+										     bytes.contains(
+											     "set_current_program_scene")
 									     ? R"({"choices":[{"message":{"content":"{\"op\":\"set_current_program_scene\",\"target\":\"s2\",\"value\":true}"}}]})"
 									     : R"({"choices":[{"message":{"content":"not-json"}}]})")
 							  : bytes.contains("Propose exactly one OBS action")

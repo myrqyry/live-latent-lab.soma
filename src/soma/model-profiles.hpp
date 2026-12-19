@@ -146,11 +146,11 @@ public:
 		for (const auto &entry : obj.value("profiles").toArray()) {
 			const auto row = entry.toObject();
 			ManagedModel::Config cfg{
-				row.value("executable").toString(), row.value("model").toString(),
-				row.value("gpu_layers").toInt(-1),  row.value("context").toInt(-1),
-				row.value("threads").toInt(-1),     row.value("no_thinking").toBool(),
-				row.value("embedding").toBool(),    row.value("projector").toString(),
-				row.value("mtp_draft").toString(),  row.value("image_max_tokens").toInt(0),
+				row.value("executable").toString(),  row.value("model").toString(),
+				row.value("gpu_layers").toInt(-1),   row.value("context").toInt(-1),
+				row.value("threads").toInt(-1),      row.value("no_thinking").toBool(),
+				row.value("embedding").toBool(),     row.value("projector").toString(),
+				row.value("mtp_draft").toString(),   row.value("image_max_tokens").toInt(0),
 				row.value("mtp_draft_max").toInt(3), row.value("self_spec").toBool()};
 			const auto name = row.value("name").toString();
 			if (!valid(name, cfg) || !row.value("no_thinking").isBool() ||
@@ -221,9 +221,9 @@ private:
 		       (c.imageMaxTokens == 0 ||
 			(!c.projectorPath.isEmpty() && c.imageMaxTokens >= 70 && c.imageMaxTokens <= 1120)) &&
 		       c.mtpDraftMax >= 1 && c.mtpDraftMax <= 64 &&
-		       (!c.selfSpec || (!c.embedding && c.mtpDraftPath.isEmpty())) &&
-		       c.gpuLayers >= 0 && c.gpuLayers <= 999 && c.context >= 512 && c.context <= 32768 &&
-		       c.threads >= 1 && c.threads <= 64;
+		       (!c.selfSpec || (!c.embedding && c.mtpDraftPath.isEmpty())) && c.gpuLayers >= 0 &&
+		       c.gpuLayers <= 999 && c.context >= 512 && c.context <= 32768 && c.threads >= 1 &&
+		       c.threads <= 64;
 	}
 	bool fail(const QString &error)
 	{

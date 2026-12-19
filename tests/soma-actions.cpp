@@ -387,8 +387,8 @@ int main(int argc, char **argv)
 			{"rejected_actions",
 			 QJsonArray{QJsonObject{{"op", "set_input_mute"}, {"target", "a1"}, {"value", false}}}}};
 		const auto baseNative = soma::action_prompt("Mute Fixture microphone", snap, false, true);
-		const auto carriedNative = soma::action_prompt("Mute Fixture microphone", snap, false, true, {}, {}, false,
-							       revision);
+		const auto carriedNative =
+			soma::action_prompt("Mute Fixture microphone", snap, false, true, {}, {}, false, revision);
 		const auto baseObject = QJsonDocument::fromJson(baseNative.toUtf8()).object();
 		const auto carriedObject = QJsonDocument::fromJson(carriedNative.toUtf8()).object();
 		if (baseNative.isEmpty() || carriedNative.isEmpty() ||
@@ -398,8 +398,7 @@ int main(int argc, char **argv)
 		const auto carriedText =
 			soma::action_prompt("Mute Fixture microphone", snap, false, false, {}, {}, false, revision);
 		if (carriedText.isEmpty() || !carriedText.contains("\"revision_context\"") ||
-		    !carriedText.contains("Unmute Fixture microphone") ||
-		    !carriedText.contains("set_input_mute"))
+		    !carriedText.contains("Unmute Fixture microphone") || !carriedText.contains("set_input_mute"))
 			return 241;
 		const QJsonObject huge{{"previous_question", QString(20000, 'q')}};
 		if (soma::action_prompt("Mute Fixture microphone", snap, false, true, {}, {}, false, huge) !=

@@ -36,10 +36,13 @@ public:
 			draftTokens.reset();
 			draftAccepted.reset();
 		}
-		return {elapsed, tokens(usage.value("prompt_tokens")), tokens(usage.value("completion_tokens")),
+		return {elapsed,
+			tokens(usage.value("prompt_tokens")),
+			tokens(usage.value("completion_tokens")),
 			std::isfinite(rate) && rate > 0 && rate <= 10000000 ? std::optional<double>(rate)
 									    : std::nullopt,
-			draftTokens, draftAccepted};
+			draftTokens,
+			draftAccepted};
 	}
 	bool busy() const { return transport_.busy() || youtube_.busy(); }
 	void cancel()

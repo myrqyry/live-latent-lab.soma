@@ -4,6 +4,51 @@ Local-first language, memory, perception and agent orchestration for OBS.
 Soma is the intended native evolution of Stagehand, not a competing
 assistant. Existing Stagehand stays intact until each migration is verified.
 
+## Start here
+
+Open **Docks → Soma (AI Copilot)** in OBS. If it is not listed, confirm
+that the module is installed for your OBS build. The [Linux build
+instructions](#build-and-verification) produce a staging folder, not a
+live installation. Treat CI test artifacts as qualification builds, not released installers.
+
+Choose the path that fits what you already have:
+
+| Goal | Start here |
+| --- | --- |
+| Look around without a model | In **Chat**, choose **Inspect** to see the current program scene locally. Quick inspection is unavailable in Studio Mode. Existing recipes also run without a model in **Workflows → Assistant → Saved workflows**. |
+| Let Soma run a local model | In **Setup → Models**, select a trusted **llama-server executable** and your **GGUF model**. Leave the role on **Generation**. Choose **CPU only** for a first check if you are unsure about GPU support, then **Start local model**. When it says **Local model ready**, return to **Chat** with **Managed local model** selected. |
+| Use a server that is already running | In **Chat**, choose **Use local server** to open **Setup → Connections**. Choose the loopback port or a preset, then **Discover local models**, select an ID, and click **Use selected model**. Enter the ID yourself if needed. **Use external model in Chat** selects that provider and returns to Copilot. An API key is only required if your server expects one. |
+
+Soma does not bundle models, install a local server, or switch to cloud
+inference. The managed path starts the executable for you. It does not
+need a separately running server or an API key you supply. Text chat
+does not need an embedding model or image projector.
+
+For a first chat, try “Reply with hello.” Asking Soma to change an OBS
+source is a separate path: proposals wait for explicit **Apply**. Typing
+a prompt or navigating to a tool does not apply an action.
+
+### If first setup stalls
+
+- **Start fails on a managed model:** check that OBS can execute the
+  selected llama-server and read the GGUF. The PATH shortcut uses OBS's
+  environment, not necessarily your terminal's. A CPU-only run can help
+  separate a runtime/model issue from a GPU admission issue.
+- **Discover local models is disabled:** if **Configure external server**
+  is shown, click it to leave managed mode. Discovery checks model IDs,
+  not whether the selected model will generate an answer.
+- **External model returns no answer:** verify the server is still
+  running, the port and model ID match, and the server accepts
+  `/v1/chat/completions`. For server connections, start with a plain
+  request in **Context & Tools → Generate** to separate text transport
+  from Copilot's additional tool/function support.
+- **Settings are gone after reopening OBS:** save a named profile in
+  **Setup → Models → Saved profiles**, then explicitly load and start it.
+  External connection fields and API keys are session-only.
+
+See [managed models](#managed-local-models) for advanced settings and
+[local inference](#local-language-inference) for the external server contract.
+
 ## Current implementation (0.1.0 development)
 
 | Workspace / service | Implemented |
@@ -22,9 +67,8 @@ assistant. Existing Stagehand stays intact until each migration is verified.
 | HyperShader | Optional native shader generation and repair-prompt consumer |
 | CLI | Standalone Qt Core/Network-only `soma-cli` for headless store management, dry-run validation, diagnostics, overlay URL composition and explicit loopback model chat / MCP discovery |
 
-The native Qt dock is available under Docks → Soma (AI Copilot). All integrations
-are optional. No model downloads, automatic GPU resource scheduler,
-autonomous agent actions or complete Stagehand migration are implemented yet.
+All named plugin integrations are optional. Soma does not schedule GPU workloads
+or apply new model proposals autonomously. Stagehand migration remains partial.
 
 The dock has five top-level workspaces. Use the secondary selector to
 switch between views within a workspace. **Go to** in Copilot opens a

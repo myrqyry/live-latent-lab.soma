@@ -1,9 +1,9 @@
 # Sight wire ABI
 
-sight_snapshot_v1.h is copied verbatim from the sibling Sight project,
-src/core/sight_snapshot_v1.h at commit
-3ff636942db1c04a9388154377752e44a81450b8.
-Repository: https://github.com/myrqyry/live-latent-lab-sight
+`sight_snapshot_v1.h` mirrors the sibling Sight header at
+`src/core/sight_snapshot_v1.h`, with local formatting. The original import
+is from Sight development revision `3ff6369`. The same layout is available
+in [public Sight](https://github.com/myrqyry/live-latent-lab.sight/blob/main/src/core/sight_snapshot_v1.h).
 
 The upstream repository uses GPL-3.0. Soma's combined distribution
 uses GPL-3.0; the original starter's GPL-2.0-or-later source grants
@@ -44,7 +44,7 @@ lanes in the managed-only Agents suggestion gate; see
 
 ## Shared typed Cue Deck recipe handoff
 
-\`cue_recipe_v1.hpp\` is a byte-identical snapshot of the canonical
+`cue_recipe_v1.hpp` is a byte-identical snapshot of the canonical
 Renderloom/Synapse include/synapse/cue_recipe_v1.hpp. Optional, versioned
 GUI-thread-only native QAction request/result contract; no remote or
 background authority, no linked module dependency. Soma validates exact

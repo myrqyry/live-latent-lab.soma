@@ -78,6 +78,18 @@ public:
 		discoveryStatus->setWordWrap(true);
 		discoveryStatus->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
 		settings->addWidget(discoveryStatus);
+		auto *test = new QPushButton("Test model", connections_);
+		test->setObjectName("soma-server-test-model");
+		test->setToolTip(
+			"Send one short test prompt to the selected local model. No OBS or chat data is sent.");
+		settings->addWidget(test);
+		auto *testStatus = new QLabel(connections_);
+		modelTestStatus_ = testStatus;
+		testStatus->setObjectName("soma-server-test-status");
+		testStatus->setTextFormat(Qt::PlainText);
+		testStatus->setWordWrap(true);
+		testStatus->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+		settings->addWidget(testStatus);
 		auto *external = new QPushButton("Use external model in Chat", connections_);
 		external->setObjectName("soma-server-external");
 		settings->addWidget(external);
@@ -92,12 +104,25 @@ public:
 			list->setEnabled(enabled && !catalog_.busy() && list->count() > 0);
 			use->setEnabled(list->isEnabled() && list->currentIndex() >= 0);
 			preset->setEnabled(enabled);
+			if (modelTestRevision_ && *modelTestRevision_ != runtime_->chatRevision()) {
+				modelTestRevision_.reset();
+				testStatus->setText("Model test cancelled.");
+			}
+			test->setEnabled(enabled &&
+					 (modelTestRevision_ || (externalConfigured() && runtime_->canInteract())));
+			test->setText(modelTestRevision_ ? "Cancel model test" : "Test model");
 			external->setEnabled(runtime_->active() && (managed_->isChecked() || externalConfigured()));
 			external->setText(externalConfigured()    ? "Use external model in Chat"
 					  : managed_->isChecked() ? "Configure external server"
 								  : "Use external model in Chat");
 		};
+		auto invalidateModelTest = [=] {
+			cancelModelTest();
+			testStatus->clear();
+			syncCatalog();
+		};
 		auto invalidateCatalog = [=] {
+			invalidateModelTest();
 			catalog_.cancel();
 			list->clear();
 			discoveryStatus->clear();
@@ -109,7 +134,7 @@ public:
 			invalidateCatalog();
 		});
 		connect(key_, &QLineEdit::textChanged, this, invalidateCatalog);
-		connect(model_, &QLineEdit::textChanged, this, [=] { syncCatalog(); });
+		connect(model_, &QLineEdit::textChanged, this, invalidateModelTest);
 		connect(managed_, &QCheckBox::toggled, this, invalidateCatalog);
 		connect(preset, &QComboBox::currentIndexChanged, this, [=](int index) {
 			const auto chosen = preset->itemData(index).toInt();
@@ -127,7 +152,8 @@ public:
 		connect(probe, &QPushButton::clicked, this, [=] {
 			if (!probe->isEnabled())
 				return;
-			invalidateCatalog();
+			catalog_.cancel();
+			list->clear();
 			discoveryStatus->setText("Querying local model list…");
 			if (!catalog_.getModels(
 				    static_cast<quint16>(port_->value()), key_->text(),
@@ -147,6 +173,38 @@ public:
 					    syncCatalog();
 				    }))
 				discoveryStatus->setText("Cannot query models. Check the local port and API key.");
+			syncCatalog();
+		});
+		connect(test, &QPushButton::clicked, this, [=] {
+			if (!test->isEnabled())
+				return;
+			if (modelTestRevision_) {
+				cancelModelTest();
+				testStatus->setText("Model test cancelled.");
+				syncCatalog();
+				return;
+			}
+			const auto target = externalTarget();
+			const QPointer<SomaGenerationWidget> owner(this);
+			const QPointer<QLabel> status(testStatus);
+			if (runtime_->chat(
+				    target.port, target.model, "Reply with OK.",
+				    [owner, status, syncCatalog](QString, const QString &error) {
+					    if (!owner || !status)
+						    return;
+					    owner->modelTestRevision_.reset();
+					    status->setText(error.isEmpty()
+								    ? "Test passed: model returned a text reply."
+								    : "Test failed: " + error);
+					    syncCatalog();
+				    },
+				    target.key, 48)) {
+				modelTestRevision_ = runtime_->chatRevision();
+				testStatus->setText("Testing the selected local model…");
+			} else {
+				testStatus->setText(
+					"Could not start the test. Check the model ID or wait for active generation.");
+			}
 			syncCatalog();
 		});
 		syncCatalog();
@@ -348,6 +406,7 @@ public:
 
 	~SomaGenerationWidget() override
 	{
+		cancelModelTest();
 		if (ownChat_ && ownChatRevision_ == runtime_->chatRevision())
 			runtime_->cancelChat();
 		ownChat_ = false;
@@ -356,6 +415,9 @@ public:
 	}
 	void reset()
 	{
+		cancelModelTest();
+		if (modelTestStatus_)
+			modelTestStatus_->clear();
 		if (ownChat_ && ownChatRevision_ == runtime_->chatRevision())
 			runtime_->cancelChat();
 		ownChat_ = false;
@@ -641,6 +703,14 @@ private:
 		}
 		updateControls();
 	}
+	void cancelModelTest()
+	{
+		if (modelTestRevision_ && *modelTestRevision_ == runtime_->chatRevision())
+			runtime_->cancelChat();
+		modelTestRevision_.reset();
+	}
+	std::optional<uint64_t> modelTestRevision_;
+	QPointer<QLabel> modelTestStatus_;
 	SomaMemoryWidget *memory_;
 	std::shared_ptr<soma::Synapse> runtime_;
 	QWidget *connections_;

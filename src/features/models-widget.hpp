@@ -59,7 +59,7 @@ public:
 		profileStatus->setWordWrap(true);
 
 		auto *intro = new QLabel(
-			"Local model setup\nChoose a trusted llama-server and local GGUF. No model is started until you press Start. Already running a local server? Use Setup → Connections. Saved workflows can run without a model.",
+			"For your first reply: choose a llama-server executable and a GGUF weights file. Leave the role on Generation, click Start local model, then open Chat when the model is ready.",
 			this);
 		intro->setTextFormat(Qt::PlainText);
 		intro->setWordWrap(true);
@@ -142,6 +142,8 @@ public:
 		role->setObjectName("soma-model-role");
 		role->addItems({"Generation", "Embeddings"});
 		form->addRow("Model role", role);
+		auto *discoveryForm = new QFormLayout;
+		discoveryForm->setRowWrapPolicy(QFormLayout::WrapLongRows);
 		auto *folder = new QLineEdit(this);
 		folder->setObjectName("soma-model-discovery-folder");
 		folder->setPlaceholderText("Local model folder");
@@ -152,31 +154,31 @@ public:
 		folderRow->addWidget(folder, 1);
 		folderRow->addWidget(discover);
 		folderRow->addWidget(scan);
-		form->addRow("Find GGUF", folderRow);
+		discoveryForm->addRow("Find GGUF", folderRow);
 		auto *candidates = new QComboBox(this);
 		candidates->setObjectName("soma-model-candidates");
 		candidates->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
 		candidates->setMinimumContentsLength(12);
-		form->addRow(candidates);
+		discoveryForm->addRow(candidates);
 		auto *use = new QPushButton("Use selected weights", this);
 		use->setObjectName("soma-model-use-candidate");
-		form->addRow(use);
+		discoveryForm->addRow(use);
 		auto *pair = new QPushButton("Use suggested projector", this);
 		pair->setObjectName("soma-model-use-projector");
 		auto *pairDraft = new QPushButton("Use suggested MTP drafter", this);
 		pairDraft->setObjectName("soma-model-use-draft");
-		form->addRow(pair);
-		form->addRow(pairDraft);
+		discoveryForm->addRow(pair);
+		discoveryForm->addRow(pairDraft);
 		auto *discoveryStatus = new QLabel(this);
 		discoveryStatus->setWordWrap(true);
 		discoveryStatus->setTextFormat(Qt::PlainText);
-		form->addRow(discoveryStatus);
+		discoveryForm->addRow(discoveryStatus);
 		auto *companions = new QLabel(this);
 		companions->setObjectName("soma-model-companions");
 		companions->setWordWrap(true);
 		companions->setTextFormat(Qt::PlainText);
 		companions->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-		form->addRow(companions);
+		discoveryForm->addRow(companions);
 		auto found = std::make_shared<QVector<soma::ModelCandidate>>();
 		auto suggestion = [=](soma::ModelCandidateKind kind) -> QString {
 			for (const auto &entry : *found)
@@ -342,7 +344,8 @@ public:
 		auto *stop = new QPushButton("Stop owned server", this);
 		start->setObjectName("soma-model-start");
 		stop->setObjectName("soma-model-stop");
-		layout->addWidget(start);
+		// Keep Start and its status ahead of optional tuning and saved profiles.
+		layout->insertWidget(layout->indexOf(profileToggle), start);
 		layout->addWidget(profileStatus);
 		auto *alternative = new QPushButton("Find measured alternatives", this);
 		alternative->setObjectName("soma-model-alternatives");
@@ -354,13 +357,14 @@ public:
 		status->setObjectName("soma-model-status");
 		status->setTextFormat(Qt::PlainText);
 		status->setWordWrap(true);
-		layout->addWidget(status);
+		layout->insertWidget(layout->indexOf(start) + 1, status);
+		layout->insertLayout(layout->indexOf(status) + 1, discoveryForm);
 		auto *embeddingStatus = new QLabel(this);
 		embeddingStatus->setTextFormat(Qt::PlainText);
 		embeddingStatus->setWordWrap(true);
 		layout->addWidget(embeddingStatus);
 		auto *note = new QLabel(
-			"Use trusted binaries. Start is explicit; no downloads or fallback. One GPU-requesting managed server at a time. CPU models may coexist. Select Use managed model in Generate, or test embeddings in Memory.",
+			"Use trusted binaries. Start is explicit; no downloads or fallback. One GPU-requesting managed server at a time. CPU models may coexist. In Chat, choose the managed provider for your first reply. Test embedding models in Memory.",
 			this);
 		note->setWordWrap(true);
 		layout->addWidget(note);

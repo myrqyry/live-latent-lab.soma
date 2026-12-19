@@ -17,7 +17,7 @@ Choose the path that fits what you already have:
 | --- | --- |
 | Look around without a model | In **Chat**, choose **Inspect** to see the current program scene locally. Quick inspection is unavailable in Studio Mode. Existing recipes also run without a model in **Workflows → Assistant → Saved workflows**. |
 | Let Soma run a local model | In **Setup → Models**, select a trusted **llama-server executable** and your **GGUF model**. Leave the role on **Generation**. Choose **CPU only** for a first check if you are unsure about GPU support, then **Start local model**. When it says **Local model ready**, return to **Chat** with **Managed local model** selected. |
-| Use a server that is already running | In **Chat**, choose **Use local server** to open **Setup → Connections**. Choose the loopback port or a preset, then **Discover local models**, select an ID, and click **Use selected model**. Enter the ID yourself if needed. **Use external model in Chat** selects that provider and returns to Copilot. An API key is only required if your server expects one. |
+| Use a server that is already running | In **Chat**, choose **Use local server** to open **Setup → Connections**. Choose the loopback port or a preset, then **Discover local models**, select an ID, and click **Use selected model**. Enter the ID yourself if needed. Click **Test model** to confirm the model can answer. **Use external model in Chat** selects that provider and returns to Copilot. An API key is only required if your server expects one. |
 
 Soma does not bundle models, install a local server, or switch to cloud
 inference. The managed path starts the executable for you. It does not
@@ -37,11 +37,9 @@ a prompt or navigating to a tool does not apply an action.
 - **Discover local models is disabled:** if **Configure external server**
   is shown, click it to leave managed mode. Discovery checks model IDs,
   not whether the selected model will generate an answer.
-- **External model returns no answer:** verify the server is still
-  running, the port and model ID match, and the server accepts
-  `/v1/chat/completions`. For server connections, start with a plain
-  request in **Context & Tools → Generate** to separate text transport
-  from Copilot's additional tool/function support.
+- **External model returns no answer:** click **Test model** in Connections.
+  It sends one short text prompt to `/v1/chat/completions` without scene or
+  chat data. A pass confirms plain text generation, not Copilot's tool support.
 - **Settings are gone after reopening OBS:** save a named profile in
   **Setup → Models → Saved profiles**, then explicitly load and start it.
   External connection fields and API keys are session-only.
@@ -1129,7 +1127,10 @@ loopback port presets. Discover local models explicitly issues GET
 proxy or redirects. Select a returned model ID and click Use selected
 model, or enter it manually. Discovery is bounded, asynchronous, and
 does not start servers, generate, load weights, download models or grant
-plugin sharing. Port/key/managed-mode changes retire the catalog; changing
+plugin sharing. **Test model** separately sends one short prompt to confirm
+a text reply without exposing OBS data or enabling sharing. Editing the
+port, key, model, or mode cancels the test and clears its result.
+Port/key/managed-mode changes retire the catalog; changing
 preset ports also clears the previous model ID and API key. The existing
 managed/external selection and explicit peer-sharing controls remain
 independent. The shared nonstreaming JSON transport distinguishes

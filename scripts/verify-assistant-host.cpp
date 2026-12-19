@@ -4224,6 +4224,9 @@ void run(QMainWindow *main)
 		if (somaCurrentView(tabs) != "Assistant" || !workflowToggle->isChecked())
 			return finish(main, false, "setup model-free route failed");
 		somaSelectView(tabs, "Models");
+		if (!modelStatus || !start->isVisible() || !scan->isVisible() || advanced->isChecked() ||
+		    !(start->mapToGlobal(QPoint(0, 0)).y() < scan->mapToGlobal(QPoint(0, 0)).y()))
+			return finish(main, false, "first-run Start is not above optional scan/tuning");
 		fprintf(stderr, "Setup routes: existing connection and saved workflow navigation PASS\n");
 		const auto oldPath = model->text();
 		folder->setText(QFileInfo(qEnvironmentVariable("SOMA_FIXTURE_MODEL")).absolutePath());
@@ -4243,31 +4246,64 @@ void run(QMainWindow *main)
 		auto *catalog = main->findChild<QComboBox *>("soma-server-models");
 		auto *query = main->findChild<QPushButton *>("soma-server-discover");
 		auto *choose = main->findChild<QPushButton *>("soma-server-use-model");
+		auto *test = main->findChild<QPushButton *>("soma-server-test-model");
+		auto *testStatus = main->findChild<QLabel *>("soma-server-test-status");
 		auto *port = main->findChild<QSpinBox *>("soma-generation-port");
 		auto *externalId = main->findChild<QLineEdit *>("soma-generation-model");
 		auto *key = main->findChild<QLineEdit *>("soma-generation-key");
 		auto *managed = main->findChild<QCheckBox *>("soma-use-managed");
 		auto *share = main->findChild<QCheckBox *>("soma-share-inference");
-		if (!catalog || !query || !choose || !port || !externalId || !key || !managed || !share)
+		if (!catalog || !query || !choose || !test || !testStatus || !port || !externalId || !key || !managed ||
+		    !share)
 			return finish(main, false, "external catalog controls unavailable");
 		QTcpServer listServer;
 		if (!listServer.listen(QHostAddress::LocalHost))
 			return finish(main, false, "catalog fixture unavailable");
-		int requests = 0;
+		int requests = 0, generations = 0;
+		bool validTest = false;
+		QPointer<QTcpSocket> pending;
 		QObject::connect(&listServer, &QTcpServer::newConnection, &listServer, [&] {
 			auto *socket = listServer.nextPendingConnection();
 			QObject::connect(socket, &QTcpSocket::readyRead, socket, [&, socket] {
 				const auto bytes = socket->property("request").toByteArray() + socket->readAll();
 				socket->setProperty("request", bytes);
-				if (!bytes.contains("\r\n\r\n"))
+				const auto headerEnd = bytes.indexOf("\r\n\r\n");
+				if (headerEnd < 0)
 					return;
-				++requests;
-				const QByteArray body =
-					bytes.startsWith("GET /v1/models ") &&
-							bytes.contains("Authorization: Bearer fixture-key")
-						? R"({"data":[{"id":"host-model-a"},{"id":"host-model-b"}]})"
-						: "{}";
-				socket->write("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: " +
+				const bool authorized =
+					bytes.left(headerEnd).contains("Authorization: Bearer fixture-key");
+				QByteArray body, status = "200 OK";
+				if (bytes.startsWith("POST /v1/chat/completions ")) {
+					const auto payload = QJsonDocument::fromJson(bytes.mid(headerEnd + 4));
+					if (!payload.isObject())
+						return;
+					++generations;
+					const auto object = payload.object();
+					const auto messages = object.value("messages").toArray();
+					validTest = messages.size() == 1 &&
+						    messages.first().toObject().value("role") == "user" &&
+						    messages.first().toObject().value("content") == "Reply with OK." &&
+						    !object.contains("tools") &&
+						    object.value("max_tokens").toInt() == 48 &&
+						    !object.value("stream").toBool();
+					if (!authorized) {
+						status = "401 Unauthorized";
+						body = R"({"error":"private provider text"})";
+					} else if (object.value("model") == "host-model-b") {
+						body = R"({"choices":[{"message":{"content":"OK"}}]})";
+					} else if (object.value("model") == "no-text") {
+						body = R"({"choices":[{"message":{"content":""}}]})";
+					} else {
+						pending = socket;
+						return;
+					}
+				} else {
+					++requests;
+					body = bytes.startsWith("GET /v1/models ") && authorized
+						       ? R"({"data":[{"id":"host-model-a"},{"id":"host-model-b"}]})"
+						       : "{}";
+				}
+				socket->write("HTTP/1.1 " + status + "\r\nConnection: close\r\nContent-Length: " +
 					      QByteArray::number(body.size()) + "\r\n\r\n" + body);
 				socket->disconnectFromHost();
 			});
@@ -4285,6 +4321,34 @@ void run(QMainWindow *main)
 		choose->click();
 		if (externalId->text() != "host-model-b")
 			return finish(main, false, "explicit external model choice failed");
+		if (generations || !test->isEnabled() || !test->isVisible())
+			return finish(main, false, "model discovery generated implicitly or explicit test unavailable");
+		test->click();
+		if (!waitFor([&] { return testStatus->text().contains("returned a text reply"); }, 5000) ||
+		    generations != 1 || !validTest || share->isChecked() || somaCurrentView(tabs) != "Connections")
+			return finish(main, false, "model test did not verify a plain reply in Connections");
+		externalId->setText("no-text");
+		if (!testStatus->text().isEmpty())
+			return finish(main, false, "model edit retained stale test result");
+		test->click();
+		if (!waitFor([&] { return testStatus->text().contains("No text response"); }, 5000))
+			return finish(main, false, "empty model response treated as success");
+		key->setText("wrong");
+		test->click();
+		if (!waitFor([&] { return testStatus->text().contains("401"); }, 5000) ||
+		    testStatus->text().contains("private provider text"))
+			return finish(main, false, "model test did not report sanitized authentication error");
+		key->setText("fixture-key");
+		externalId->setText("wait");
+		test->click();
+		if (!waitFor([&] { return pending && generations == 4; }, 5000))
+			return finish(main, false, "pending model test not observed");
+		externalId->setText("host-model-b");
+		if (!waitFor([&] { return pending && pending->state() == QAbstractSocket::UnconnectedState; }, 5000) ||
+		    !testStatus->text().isEmpty() || !test->isEnabled())
+			return finish(main, false, "editing model did not cancel and clear the test");
+		fprintf(stderr,
+			"Connections model test: explicit text reply, empty response, auth error and cancellation PASS\n");
 		key->clear();
 		if (catalog->count() || choose->isEnabled())
 			return finish(main, false, "stale external catalog retained");

@@ -354,7 +354,7 @@ inline int success(const Args &a, const QJsonValue &v, QJsonObject meta = {})
 		auto o = v.toObject();
 		if (o.value("items").isArray()) {
 			const auto rows = o.value("items").toArray();
-			for (const auto &r : rows) {
+			for (const auto r : rows) {
 				render(r.toObject());
 				std::fputc('\n', stdout);
 			}

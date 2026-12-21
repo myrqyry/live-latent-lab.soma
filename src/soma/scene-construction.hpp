@@ -120,7 +120,7 @@ public:
 		plan.collection_ = collection;
 		plan.owner_ = ownerUuid;
 		plan.name_ = plan.create_ ? value.toObject().value("name").toString() : ownerName;
-		for (const auto &v : value.toObject().value("layers").toArray()) {
+		for (const auto v : value.toObject().value("layers").toArray()) {
 			const auto spec = v.toObject();
 			const auto kind = spec.value("kind").toString(), name = spec.value("name").toString();
 			QString identity;

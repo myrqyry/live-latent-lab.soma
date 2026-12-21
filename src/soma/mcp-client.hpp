@@ -27,7 +27,7 @@ inline QUrl mcp_endpoint(const QString &raw)
 inline QString mcp_readable_result(const QJsonObject &result)
 {
 	QStringList parts;
-	for (const auto &v : result.value("content").toArray()) {
+	for (const auto v : result.value("content").toArray()) {
 		const auto item = v.toObject();
 		const auto type = item.value("type").toString();
 		if (type == "text" && item.value("text").isString())
@@ -130,7 +130,7 @@ inline std::optional<McpSelection> mcp_selection_result(const QString &text, con
 	if (!tool.isString() || tool.toString().isEmpty())
 		return {};
 	QJsonObject match;
-	for (const auto &v : catalog)
+	for (const auto v : catalog)
 		if (v.toObject().value("name") == tool) {
 			if (!match.isEmpty())
 				return {};
@@ -456,7 +456,7 @@ private:
 				return;
 			}
 			static const QRegularExpression names("\\A[a-zA-Z0-9_.-]{1,128}\\z");
-			for (const auto &v : r.value("tools").toArray()) {
+			for (const auto v : r.value("tools").toArray()) {
 				auto o = v.toObject(), schema = o.value("inputSchema").toObject();
 				auto name = o.value("name").toString();
 				if (!names.match(name).hasMatch() || schema.value("type") != "object" ||
@@ -465,7 +465,7 @@ private:
 					fail("Unsupported or oversized tool catalog.");
 					return;
 				}
-				for (const auto &old : listing_)
+				for (const auto old : listing_)
 					if (old.toObject().value("name") == name) {
 						fail("Duplicate MCP tool name.");
 						return;

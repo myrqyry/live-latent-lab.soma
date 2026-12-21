@@ -39,7 +39,7 @@ inline QStringList highlight_chat_paths(const QJsonArray &snapshot, const QJsonA
 		return {};
 	QStringList paths;
 	QSet<QString> canonical;
-	for (const auto &id : ids) {
+	for (const auto id : ids) {
 		int index = -1;
 		for (int i = 0; i < snapshot.size(); ++i)
 			if (id.isString() && id.toString() == QString("H%1").arg(i + 1)) {

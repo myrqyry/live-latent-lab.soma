@@ -575,7 +575,7 @@ private:
 							return;
 						}
 						QJsonArray memories;
-						for (const auto &value : result.value("data").toArray()) {
+						for (const auto value : result.value("data").toArray()) {
 							const auto row = value.toObject();
 							memories.append(
 								QJsonObject{{"collection", collection},

@@ -25,7 +25,7 @@ inline std::optional<QJsonArray> agent_recall(const QString &id, const QJsonObje
 		return {};
 	const auto prefix = "soma-agent://" + id + "/note/";
 	QJsonArray output;
-	for (const auto &v : rows) {
+	for (const auto v : rows) {
 		const auto r = v.toObject();
 		const auto source = r.value("source_uri").toString();
 		const auto text = r.value("text").toString();

@@ -226,7 +226,7 @@ public:
 				root.value("version").toInt() == 1 && root.value("clips").isArray() &&
 				root.value("clips").toArray().size() <= 128;
 			if (valid)
-				for (const auto &v : root.value("clips").toArray()) {
+				for (const auto v : root.value("clips").toArray()) {
 					const auto e = v.toObject();
 					const auto clipPath = e.value("path").toString(),
 						   timestamp = e.value("observed_utc").toString();
@@ -285,7 +285,7 @@ public:
 		const auto paths = soma::highlight_chat_paths(snapshot, ids);
 		if (paths.isEmpty())
 			return {};
-		for (const auto &id : ids) {
+		for (const auto id : ids) {
 			const int index = id.toString().mid(1).toInt() - 1;
 			const auto record = snapshot[index].toObject();
 			const auto entry = record.value("entry").toObject();

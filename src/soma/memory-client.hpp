@@ -41,7 +41,7 @@ public:
 			    {{"query", query}, {"k", 5}, {"mode", "hybrid"}}, std::move(cb), [](const QJsonObject &r) {
 				    if (!r.value("data").isArray() || r.value("data").toArray().size() > 5)
 					    return false;
-				    for (const auto &hit : r.value("data").toArray()) {
+				    for (const auto hit : r.value("data").toArray()) {
 					    auto row = hit.toObject();
 					    if (!row.value("source_uri").isString() || !row.value("text").isString() ||
 						!row.value("document_id").isDouble() ||
@@ -85,7 +85,7 @@ private:
 				    if (vector.isEmpty() || vector.size() > 16384)
 					    return false;
 				    double norm = 0;
-				    for (const auto &v : vector) {
+				    for (const auto v : vector) {
 					    if (!v.isDouble() || !std::isfinite(v.toDouble()))
 						    return false;
 					    norm += v.toDouble() * v.toDouble();

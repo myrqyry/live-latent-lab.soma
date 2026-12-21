@@ -2085,7 +2085,7 @@ private:
 		}
 		if (isVisible()) {
 			QStringList lines;
-			for (const auto &v : watchers_.report().value("watchers").toArray()) {
+			for (const auto v : watchers_.report().value("watchers").toArray()) {
 				auto o = v.toObject();
 				lines << o.value("name").toString() + ": " + o.value("state").toString() +
 						 (o.value("score").toDouble() < 0

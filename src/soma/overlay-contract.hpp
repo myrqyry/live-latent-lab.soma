@@ -17,7 +17,7 @@ inline QJsonArray overlay_options(const QString &view)
 {
 	QJsonArray rows;
 	static const auto manifest = QJsonDocument::fromJson(overlayOptionsJson).array();
-	for (const auto &v : manifest)
+	for (const auto v : manifest)
 		if (v.toObject().value("view") == view)
 			rows.append(v);
 	return rows;
@@ -58,7 +58,7 @@ inline std::optional<OverlayDraft> overlay_draft(const QString &view, const QStr
 	const auto settings = doc.object();
 	for (auto i = settings.begin(); i != settings.end(); ++i) {
 		bool found = false;
-		for (const auto &v : options) {
+		for (const auto v : options) {
 			auto def = v.toObject();
 			if (def.value("key") != i.key())
 				continue;
@@ -74,7 +74,7 @@ inline std::optional<OverlayDraft> overlay_draft(const QString &view, const QStr
 							    .arg(def.value("max").toDouble())
 							    .arg(def.value("step").toDouble()));
 				QStringList choices;
-				for (const auto &choice : def.value("choices").toArray())
+				for (const auto choice : def.value("choices").toArray())
 					choices << choice.toString();
 				return fail(i.key() + ": choose " + choices.join(", ") + ".");
 			}
@@ -102,7 +102,7 @@ inline QString overlay_url(const OverlayDraft &draft, bool hosted, const QString
 	QUrl url((hosted ? QString("https://overlay-kit-myrqyry.vercel.app") : QString("http://127.0.0.1:5219")) + "/" +
 		 draft.view + ".html");
 	QUrlQuery query;
-	for (const auto &v : overlay_options(draft.view)) {
+	for (const auto v : overlay_options(draft.view)) {
 		const auto def = v.toObject();
 		const auto value = draft.settings.value(def.value("key").toString());
 		if (value.isUndefined())
@@ -200,7 +200,7 @@ inline std::optional<OverlayDraft> read_overlay_url(const QString &raw)
 	OverlayDraft draft{parts->view, {}};
 	for (const auto &field : parts->fields) {
 		const auto query = overlay_field_key(field);
-		for (const auto &v : overlay_options(parts->view)) {
+		for (const auto v : overlay_options(parts->view)) {
 			auto def = v.toObject();
 			if (def.value("query") != query)
 				continue;
@@ -241,7 +241,7 @@ inline QString patch_overlay_url(const QString &raw, const OverlayDraft &patch)
 	    !overlay_draft(patch.view, QString::fromUtf8(QJsonDocument(patch.settings).toJson(QJsonDocument::Compact))))
 		return {};
 	bool changed = false;
-	for (const auto &v : overlay_options(patch.view)) {
+	for (const auto v : overlay_options(patch.view)) {
 		auto def = v.toObject();
 		auto key = def.value("key").toString(), query = def.value("query").toString();
 		auto value = patch.settings.value(key);

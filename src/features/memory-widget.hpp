@@ -209,7 +209,7 @@ public:
 			}
 			if (result.value("data").isArray()) {
 				QString text;
-				for (const auto &hit : result.value("data").toArray()) {
+				for (const auto hit : result.value("data").toArray()) {
 					auto row = hit.toObject();
 					text += row.value("source_uri").toString() + QStringLiteral("\n") +
 						row.value("text").toString() + QStringLiteral("\n\n");

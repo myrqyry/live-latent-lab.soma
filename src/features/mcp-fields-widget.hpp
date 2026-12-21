@@ -92,7 +92,7 @@ public:
 				row.combo->setObjectName("soma-mcp-field-" + key);
 				row.combo->setAccessibleName(key);
 				const auto values = choices.isEmpty() ? QJsonArray{false, true} : choices;
-				for (const auto &v : values)
+				for (const auto v : values)
 					row.combo->addItem(v.isString() ? v.toString() : scalarText(v), v.toVariant());
 				row.combo->setToolTip(description);
 				h->addWidget(row.combo, 1);
@@ -242,7 +242,7 @@ private:
 		}
 		syncRows(*draft);
 		QStringList missing;
-		for (const auto &v : schema_.value("required").toArray())
+		for (const auto v : schema_.value("required").toArray())
 			if (v.isString() && !draft->contains(v.toString()))
 				missing << v.toString().left(128);
 		const auto props = schema_.value("properties").toObject();

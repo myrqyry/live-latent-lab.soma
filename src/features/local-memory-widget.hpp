@@ -116,7 +116,7 @@ public:
 					    return;
 				    }
 				    QString output;
-				    for (const auto &v : r.value("data").toArray()) {
+				    for (const auto v : r.value("data").toArray()) {
 					    auto h = v.toObject();
 					    output += QStringLiteral("%1 · cosine %2\n%3 · %4\n%5\n\n")
 							      .arg(h.value("mime").toString())

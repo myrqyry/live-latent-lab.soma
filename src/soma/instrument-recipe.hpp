@@ -29,7 +29,7 @@ inline InstrumentRecipe instrument_schema(obs_source_t *source)
 	if (root.value("version") != 1 || fields.isEmpty() || fields.size() > 32)
 		return {};
 	QSet<QString> keys;
-	for (const auto &value : fields) {
+	for (const auto value : fields) {
 		auto f = value.toObject();
 		auto key = f.value("key").toString();
 		auto type = f.value("type").toString();
@@ -41,7 +41,7 @@ inline InstrumentRecipe instrument_schema(obs_source_t *source)
 				auto choices = f.value("choices").toArray();
 				if (choices.isEmpty() || choices.size() > 32)
 					return {};
-				for (const auto &c : choices)
+				for (const auto c : choices)
 					if (!graph_int(c.toObject().value("value"), -10000, 10000))
 						return {};
 			} else if (!graph_int(f.value("min"), -10000, 10000) ||
@@ -59,14 +59,14 @@ inline QString instrument_error(const InstrumentRecipe &schema, const QJsonObjec
 		return "Enter a nonempty instrument patch.";
 	for (auto i = patch.begin(); i != patch.end(); ++i) {
 		bool valid = false;
-		for (const auto &value : schema.fields) {
+		for (const auto value : schema.fields) {
 			auto f = value.toObject();
 			if (f.value("key") != i.key())
 				continue;
 			if (f.value("type") == "boolean")
 				valid = i.value().isBool();
 			else if (f.contains("choices")) {
-				for (const auto &c : f.value("choices").toArray())
+				for (const auto c : f.value("choices").toArray())
 					valid |= i.value() == c.toObject().value("value");
 			} else
 				valid = graph_int(i.value(), f.value("min").toInt(), f.value("max").toInt());
@@ -81,7 +81,7 @@ inline QString instrument_value(const QJsonObject &field, const QJsonValue &valu
 {
 	if (value.isBool())
 		return value.toBool() ? "On" : "Off";
-	for (const auto &c : field.value("choices").toArray())
+	for (const auto c : field.value("choices").toArray())
 		if (c.toObject().value("value") == value)
 			return c.toObject().value("label").toString();
 	return QString::number(value.toInt());
@@ -89,7 +89,7 @@ inline QString instrument_value(const QJsonObject &field, const QJsonValue &valu
 inline QString instrument_review(const InstrumentRecipe &schema, const QJsonObject &patch)
 {
 	QStringList lines;
-	for (const auto &v : schema.fields) {
+	for (const auto v : schema.fields) {
 		auto f = v.toObject();
 		auto key = f.value("key").toString();
 		if (patch.contains(key))

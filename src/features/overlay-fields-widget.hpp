@@ -77,7 +77,7 @@ public:
 			toggle->setProperty("soma-group", group);
 			body->setProperty("soma-group", group);
 		}
-		for (const auto &entry : soma::overlay_options(view)) {
+		for (const auto entry : soma::overlay_options(view)) {
 			const auto def = entry.toObject();
 			const auto key = def.value("key").toString();
 			const auto kind = def.value("kind").toString();
@@ -135,7 +135,7 @@ public:
 					row.choice->addItem("On", true);
 					row.choice->addItem("Off", false);
 				} else {
-					for (const auto &choice : def.value("choices").toArray())
+					for (const auto choice : def.value("choices").toArray())
 						row.choice->addItem(labelFor(choice.toString()), choice.toString());
 				}
 				form->addRow(label, row.choice);

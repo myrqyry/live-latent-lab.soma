@@ -173,7 +173,7 @@ private:
 			return {};
 		QJsonArray result;
 		int video = 0;
-		for (const auto &value : streams) {
+		for (const auto value : streams) {
 			const auto s = value.toObject();
 			const auto type = s.value("codec_type").toString(), codec = s.value("codec_name").toString();
 			if (s.value("time_base").toString().isEmpty() ||

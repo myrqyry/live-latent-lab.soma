@@ -44,7 +44,7 @@ inline QJsonObject recording_probe_report(const QByteArray &json)
 	QJsonArray details;
 	const QStringList codecs{"h264", "hevc",   "av1", "vp8",  "vp9",       "mpeg2video", "aac",
 				 "opus", "vorbis", "mp3", "flac", "pcm_s16le", "pcm_s24le",  "pcm_f32le"};
-	for (const auto &v : streams) {
+	for (const auto v : streams) {
 		if (!v.isObject())
 			return invalid;
 		const auto s = v.toObject();
@@ -94,7 +94,7 @@ inline QString recording_probe_review(const QJsonObject &report)
 			       ? QString("Reported duration: %1 seconds\n")
 					 .arg(report.value("duration_seconds").toDouble(), 0, 'f', 3)
 			       : QString("Reported duration: unknown\n");
-		for (const auto &v : report.value("streams").toArray()) {
+		for (const auto v : report.value("streams").toArray()) {
 			const auto s = v.toObject();
 			out += s.value("type").toString() + ": " + s.value("codec").toString();
 			if (s.contains("width") && s.contains("height"))

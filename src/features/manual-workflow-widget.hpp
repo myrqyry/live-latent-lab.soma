@@ -107,7 +107,7 @@ public:
 		anchor_->setObjectName("soma-manual-workflow-set-anchor");
 		anchorChoice_ = new QComboBox(transform_);
 		anchorChoice_->setObjectName("soma-manual-workflow-anchor");
-		for (const auto &v : soma::anchor_values())
+		for (const auto v : soma::anchor_values())
 			anchorChoice_->addItem(soma::anchor_label(v.toInt()), v.toInt());
 		anchorChoice_->setToolTip(
 			"Coordinates refer to the selected anchor; changing the anchor alone may move the visible source.");

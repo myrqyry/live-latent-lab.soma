@@ -158,7 +158,7 @@ public:
 		    o.value("version") != 1 || !o.value("references").isArray() || rows.size() > maxReferences)
 			return false;
 		ReferenceLibrary next;
-		for (const auto &row : rows) {
+		for (const auto row : rows) {
 			auto r = Reference::decode(row.toObject());
 			if (!r || !next.add(*r))
 				return false;

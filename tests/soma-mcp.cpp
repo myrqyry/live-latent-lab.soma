@@ -93,7 +93,7 @@ int main(int argc, char **argv)
 		    !client.ready() || client.tools().size() != 2)
 			return 60;
 		auto tool = client.tools().first().toObject();
-		for (const auto &t : client.tools())
+		for (const auto t : client.tools())
 			if (t.toObject().value("name") == "echo")
 				tool = t.toObject();
 		if (!client.call(tool, QJsonObject{{"text", "actual SDK echo"}}) ||

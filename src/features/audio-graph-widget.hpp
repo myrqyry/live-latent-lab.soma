@@ -387,10 +387,10 @@ private:
 		if (error.isEmpty()) {
 			auto root = QJsonDocument::fromJson(raw.toUtf8()).object();
 			int index = 0;
-			for (const auto &v : root.value("nodes").toArray()) {
+			for (const auto v : root.value("nodes").toArray()) {
 				auto node = v.toObject();
 				QStringList inputs, params;
-				for (const auto &edge : node.value("inputs").toArray()) {
+				for (const auto edge : node.value("inputs").toArray()) {
 					auto e = edge.toObject();
 					int from = e.value("source").toInt();
 					inputs.append((from < 0 ? QString("input") : QString::number(from)) + " × " +

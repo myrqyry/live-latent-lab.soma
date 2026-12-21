@@ -25,7 +25,7 @@ public:
 		if (!load(rows))
 			return {};
 		MemoryGate best;
-		for (const auto &row : rows) {
+		for (const auto row : rows) {
 			auto result = calibratedMemoryGate(QJsonDocument(row.toObject()).toJson(QJsonDocument::Compact),
 							   config, capacity);
 			if (result.matched && (!best.matched || result.denied))
@@ -46,7 +46,7 @@ public:
 		QJsonArray rows;
 		if (!capacity.valid() || !load(rows) || !gate(selected, capacity).denied)
 			return result;
-		for (const auto &entry : rows) {
+		for (const auto entry : rows) {
 			const auto row = entry.toObject();
 			const auto binding = row.value("admission_binding").toObject();
 			auto candidate = selected;

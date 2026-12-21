@@ -527,7 +527,7 @@ inline QString production_review(const QJsonObject &snapshot)
 		out += "Sample rate: " + number(p, "sample_rate_hz") + " Hz\n";
 	const auto inputs = snapshot.value("audio_inputs").toArray();
 	out += QString("Public audio input inventory (%1)\n").arg(inputs.size());
-	for (const auto &v : inputs) {
+	for (const auto v : inputs) {
 		const auto r = v.toObject();
 		out += "  " + review_label(r.value("name").toString()) + ": " +
 		       state(r.value("muted"), "muted", "unmuted");
@@ -576,7 +576,7 @@ inline QString quick_program_review(const QString &uuid)
 	for (qsizetype i = 0; i < qMin(limit, walk.rows.size()); ++i) {
 		const auto row = walk.rows.at(i).toObject();
 		QStringList path;
-		for (const auto &group : row.value("group_path").toArray())
+		for (const auto group : row.value("group_path").toArray())
 			path.append(review_label(group.toObject().value("name").toString()));
 		path.append(review_label(row.value("name").toString()));
 		const auto state = !row.value("visible").toBool()               ? "Hidden"

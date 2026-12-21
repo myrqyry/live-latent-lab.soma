@@ -475,7 +475,7 @@ private:
 			return;
 		}
 		QString text = candidate.status() + "\n\nAuthorized actions (absolute desired values):";
-		for (const auto &v : selected->steps) {
+		for (const auto v : selected->steps) {
 			auto r = v.toObject();
 			auto value = r.value("value");
 			auto shown = QString::fromUtf8(QJsonDocument(QJsonArray{value}).toJson(QJsonDocument::Compact));
@@ -641,7 +641,7 @@ private:
 			return;
 		}
 		qint64 oldest = 0;
-		for (const auto &row : evidence)
+		for (const auto row : evidence)
 			oldest = qMax(oldest, row.toObject().value("receipt_age_ms").toInteger());
 		preparedLifetime_ = 15000 - oldest;
 		const auto snapshot = snapshot_();

@@ -161,7 +161,7 @@ inline QString obs_crash_review(const QJsonObject &report)
 	out += QString("Recognized crashed-thread stack frames: %1\n")
 		       .arg(report.value("crashed_thread_frames").toInt());
 	QStringList names;
-	for (const auto &v : report.value("crashed_thread_components").toArray())
+	for (const auto v : report.value("crashed_thread_components").toArray())
 		names.append(label(v.toString()));
 	out += "Components observed in crashed thread: " + (names.isEmpty() ? QString("unknown") : names.join(", ")) +
 	       "\n";

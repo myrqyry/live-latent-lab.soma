@@ -18,7 +18,7 @@ public:
 		LocalRecall review;
 		review.space_ = space;
 		review.revision_ = revision;
-		for (const auto &v : data) {
+		for (const auto v : data) {
 			auto h = v.toObject();
 			const auto score = h.value("score");
 			const auto id = h.value("id").toString();
@@ -49,7 +49,7 @@ public:
 		auto rows = index.rows();
 		if (!rows)
 			return false;
-		for (const auto &v : rows_) {
+		for (const auto v : rows_) {
 			const auto h = v.toObject();
 			const auto it = std::find_if(rows->begin(), rows->end(), [&](const VectorIndex::Row &r) {
 				return r.id == h.value("id").toString();
@@ -63,7 +63,7 @@ public:
 	QJsonArray evidence() const
 	{
 		QJsonArray result;
-		for (const auto &v : rows_) {
+		for (const auto v : rows_) {
 			auto h = v.toObject();
 			result.append(QJsonObject{{"scope", "shared-local"},
 						  {"embedding_space", space_},

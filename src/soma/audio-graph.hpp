@@ -36,7 +36,7 @@ inline GraphCatalog graph_catalog(const QByteArray &raw)
 		if (params.size() > 24 || out.contains(id))
 			return;
 		QSet<QString> keys;
-		for (const auto &p : params) {
+		for (const auto p : params) {
 			auto x = p.toObject();
 			auto key = x.value("key").toString();
 			if (key.isEmpty() || key.size() > 64 || keys.contains(key))
@@ -52,7 +52,7 @@ inline GraphCatalog graph_catalog(const QByteArray &raw)
 				auto choices = x.value("choices").toArray();
 				if (choices.isEmpty() || choices.size() > 64)
 					return;
-				for (const auto &c : choices)
+				for (const auto c : choices)
 					if (!c.toObject().value("value").isDouble())
 						return;
 			} else
@@ -60,12 +60,12 @@ inline GraphCatalog graph_catalog(const QByteArray &raw)
 		}
 		out.insert(id, {id, name, utility ? "Utility" : o.value("category").toString().left(80), params});
 	};
-	for (const auto &v : root.value("effects").toArray()) {
+	for (const auto v : root.value("effects").toArray()) {
 		if (out.size() >= 128)
 			return {};
 		add(v, false);
 	}
-	for (const auto &v : root.value("graph_utilities").toArray())
+	for (const auto v : root.value("graph_utilities").toArray())
 		add(v, true);
 	return out;
 }
@@ -103,7 +103,7 @@ inline QString graph_draft_error(const QString &raw, const GraphCatalog &catalog
 	if (nodes.size() > 16 || !graph_int(root.value("output"), nodes.isEmpty() ? -1 : 0, int(nodes.size()) - 1))
 		return "Invalid node count or output.";
 	int edges = 0;
-	for (const auto &value : nodes) {
+	for (const auto value : nodes) {
 		auto node = value.toObject();
 		auto id = node.value("effect").toString();
 		if (!value.isObject() || !graph_keys(node, {"effect", "inputs", "params"}) || !catalog.contains(id))
@@ -114,7 +114,7 @@ inline QString graph_draft_error(const QString &raw, const GraphCatalog &catalog
 		edges += int(inputs.size());
 		if (inputs.isEmpty() || inputs.size() > 8 || edges > 32)
 			return "Too many or missing graph inputs.";
-		for (const auto &e : inputs) {
+		for (const auto e : inputs) {
 			auto edge = e.toObject();
 			auto w = edge.value("weight");
 			if (!e.isObject() || !graph_keys(edge, {"source", "weight"}) ||
@@ -127,7 +127,7 @@ inline QString graph_draft_error(const QString &raw, const GraphCatalog &catalog
 		auto params = node.value("params").toObject();
 		for (auto it = params.begin(); it != params.end(); ++it) {
 			bool matched = false;
-			for (const auto &p : catalog.value(id).parameters) {
+			for (const auto p : catalog.value(id).parameters) {
 				auto spec = p.toObject();
 				if (spec.value("key").toString() != it.key())
 					continue;
@@ -138,7 +138,7 @@ inline QString graph_draft_error(const QString &raw, const GraphCatalog &catalog
 					matched = v.toDouble() >= spec.value("min").toDouble() &&
 						  v.toDouble() <= spec.value("max").toDouble();
 				else
-					for (const auto &choice : spec.value("choices").toArray())
+					for (const auto choice : spec.value("choices").toArray())
 						matched |= v == choice.toObject().value("value");
 				break;
 			}
@@ -155,7 +155,7 @@ inline QString graph_prompt(const QString &request, const GraphCatalog &selected
 	QJsonArray effects;
 	for (const auto &e : selected) {
 		QJsonArray params;
-		for (const auto &p : e.parameters) {
+		for (const auto p : e.parameters) {
 			auto s = p.toObject();
 			QJsonObject compact{{"key", s.value("key")}, {"type", s.value("type")}};
 			if (s.value("type") == "number") {
@@ -163,7 +163,7 @@ inline QString graph_prompt(const QString &request, const GraphCatalog &selected
 				compact["max"] = s.value("max");
 			} else {
 				QJsonArray choices;
-				for (const auto &c : s.value("choices").toArray())
+				for (const auto c : s.value("choices").toArray())
 					choices.append(c.toObject().value("value"));
 				compact["choices"] = choices;
 			}

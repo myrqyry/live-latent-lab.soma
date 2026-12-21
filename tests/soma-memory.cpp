@@ -25,7 +25,7 @@ double ref_norm(const QJsonArray &a)
 	if (a.isEmpty() || a.size() > 2048)
 		return 0;
 	double sum = 0;
-	for (const auto &v : a) {
+	for (const auto v : a) {
 		if (!v.isDouble() || !std::isfinite(v.toDouble()))
 			return 0;
 		sum += v.toDouble() * v.toDouble();
@@ -50,8 +50,7 @@ std::optional<QVector<soma::VectorIndex::Hit>> ref_search(soma::VectorIndex &idx
 		hits.append({r.id, r.mime, r.source, r.note, r.created,
 			     std::clamp(dot / (qn * ref_norm(r.vector)), -1., 1.)});
 	}
-	std::stable_sort(hits.begin(), hits.end(),
-			 [](const auto &a, const auto &b) { return a.score > b.score; });
+	std::stable_sort(hits.begin(), hits.end(), [](const auto &a, const auto &b) { return a.score > b.score; });
 	if (hits.size() > 5)
 		hits.resize(5);
 	return hits;
@@ -99,7 +98,7 @@ static int search_equivalence_checks()
 			q = rows[rng() % 128];
 			break;
 		case 1:
-			for (const auto &v : rows[rng() % 128])
+			for (const auto v : rows[rng() % 128])
 				q.append(v.toDouble() * ((rng() % 1000) / 1000.0));
 			break;
 		case 2:

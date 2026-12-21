@@ -1015,7 +1015,7 @@ public:
 			return false;
 		QStringList identities;
 		QVector<ActionReview> next;
-		for (const auto &row : rows) {
+		for (const auto row : rows) {
 			if (rows.size() != 1 &&
 			    (construction_tool_names().contains(row.toObject().value("op").toString()) ||
 			     row.toObject().value("op") == "create_shader_filter" ||
@@ -1059,7 +1059,7 @@ public:
 		const auto &recipe = saved.steps;
 		QVector<ActionReview> next, guards;
 		int skipped = 0;
-		for (const auto &v : recipe) {
+		for (const auto v : recipe) {
 			const auto r = v.toObject();
 			const auto op = r.value("op").toString();
 			const auto uuid = r.value("uuid").toString(), name = r.value("name").toString(),

@@ -258,7 +258,7 @@ inline QString obs_log_review(const QJsonObject &report)
 			       .arg(report.value("selection") == "latest_saved" ? "Latest" : "Previous");
 	if (findings.isEmpty())
 		out += "No known failure signatures matched. This does not establish health.\n";
-	for (const auto &v : findings) {
+	for (const auto v : findings) {
 		const auto f = v.toObject();
 		out += QString("%1 — %2 matching lines (first line %3)\n  %4\n")
 			       .arg(f.value("label").toString())

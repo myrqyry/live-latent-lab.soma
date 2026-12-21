@@ -143,7 +143,7 @@ public:
 		    !obj.value("profiles").isArray() || obj.value("profiles").toArray().size() > 32)
 			return fail("Invalid or unsupported profile file; preserved.");
 		QVector<Row> next;
-		for (const auto &entry : obj.value("profiles").toArray()) {
+		for (const auto entry : obj.value("profiles").toArray()) {
 			const auto row = entry.toObject();
 			ManagedModel::Config cfg{
 				row.value("executable").toString(),  row.value("model").toString(),

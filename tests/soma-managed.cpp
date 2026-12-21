@@ -248,7 +248,7 @@ int main(int argc, char **argv)
 							policy.mid(policy.lastIndexOf(marker) + marker.size()).toUtf8())
 							.object();
 					QString target;
-					for (const auto &v : catalog.value("items").toArray()) {
+					for (const auto v : catalog.value("items").toArray()) {
 						auto r = v.toObject();
 						if (r.value("name") == "Soma fixture color" &&
 						    r.value("scene") == "Soma fixture second scene" &&
@@ -256,7 +256,7 @@ int main(int argc, char **argv)
 							target = r.value("target").toString();
 					}
 					bool advertised = false;
-					for (const auto &v : request.value("tools").toArray()) {
+					for (const auto v : request.value("tools").toArray()) {
 						auto f = v.toObject().value("function").toObject();
 						if (f.value("name") == "set_scene_item_transform" &&
 						    f.value("parameters")
@@ -393,7 +393,7 @@ int main(int argc, char **argv)
 							    : R"({"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"Wrong sensory tool result"}}]})";
 					} else {
 						bool advertised = false;
-						for (const auto &v : req.value("tools").toArray())
+						for (const auto v : req.value("tools").toArray())
 							if (v.toObject().value("function").toObject().value("name") ==
 							    "read_perception")
 								advertised = true;

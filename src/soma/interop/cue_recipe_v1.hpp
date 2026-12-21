@@ -35,7 +35,7 @@ inline QJsonObject decode(const QString &payload)
 	    collection.contains(QChar(0)) || steps.isEmpty() || steps.size() > 4 ||
 	    QJsonDocument(steps).toJson(QJsonDocument::Compact).size() > 8192)
 		return {};
-	for (const auto &row : steps)
+	for (const auto row : steps)
 		if (!row.isObject())
 			return {};
 	return obj;

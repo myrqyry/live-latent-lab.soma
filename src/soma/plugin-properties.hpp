@@ -50,7 +50,7 @@ inline bool property_accepts(const QJsonObject &row, const QJsonValue &value)
 		return value.isString() && editable_property_text(value.toString());
 
 	if (type == "choice") {
-		for (const auto &v : row.value("choices").toArray())
+		for (const auto v : row.value("choices").toArray())
 			if (v.toObject().value("value") == value)
 				return true;
 		return false;
@@ -189,7 +189,7 @@ inline void scalar_properties(obs_properties_t *props, obs_data_t *settings, QJs
 		if (storage == "string") {
 			// Never send an unlisted current value (e.g. an old local path).
 			bool present = false;
-			for (const auto &v : row.value("choices").toArray())
+			for (const auto v : row.value("choices").toArray())
 				if (v.toObject().value("value") == current)
 					present = true;
 			if (!present)
@@ -254,7 +254,7 @@ public:
 		p.collection_ = collection;
 		p.edit_ = v.toObject();
 		bool truncated = false;
-		for (const auto &r : plugin_property_rows(src.get(), truncated)) {
+		for (const auto r : plugin_property_rows(src.get(), truncated)) {
 			const auto row = r.toObject();
 			if (row.value("key") == p.edit_.value("key") &&
 			    row.value("current") == p.edit_.value("before") &&

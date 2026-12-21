@@ -274,7 +274,7 @@ private:
 			QSignalBlocker block(tools_);
 			tools_->clear();
 			int same = -1;
-			for (const auto &v : client_.tools()) {
+			for (const auto v : client_.tools()) {
 				auto o = v.toObject();
 				if (!before.isEmpty() && o.value("name") == before.value("name"))
 					same = tools_->count();

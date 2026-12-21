@@ -101,7 +101,7 @@ public:
 		qd.reserve(q.size());
 		double qn = 0;
 		const bool q_ok = !q.isEmpty() && q.size() <= 2048;
-		for (const auto &v : q) {
+		for (const auto v : q) {
 			if (!q_ok || !v.isDouble() || !std::isfinite(v.toDouble())) {
 				error_ = "Invalid query vector.";
 				return {};
@@ -151,7 +151,7 @@ private:
 		if (a.isEmpty() || a.size() > 2048)
 			return 0;
 		double sum = 0;
-		for (const auto &v : a) {
+		for (const auto v : a) {
 			if (!v.isDouble() || !std::isfinite(v.toDouble()))
 				return 0;
 			sum += v.toDouble() * v.toDouble();
@@ -200,7 +200,7 @@ private:
 			return {};
 		}
 		QVector<Row> out;
-		for (const auto &v : rows.toArray()) {
+		for (const auto v : rows.toArray()) {
 			auto o = v.toObject();
 			Row r{o.value("id").toString(),   o.value("mime").toString(),    o.value("source").toString(),
 			      o.value("note").toString(), o.value("created").toString(), o.value("vector").toArray()};

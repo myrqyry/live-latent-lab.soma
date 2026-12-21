@@ -99,7 +99,7 @@ inline QStringList creative_manifest(proc_handler_t *handler)
 	if (error.error != QJsonParseError::NoError || !doc.isArray() || doc.array().size() > 16)
 		return {};
 	QStringList seen;
-	for (const auto &v : doc.array()) {
+	for (const auto v : doc.array()) {
 		if (!v.isObject())
 			return {};
 		const auto obj = v.toObject();

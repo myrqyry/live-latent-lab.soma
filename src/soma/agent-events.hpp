@@ -15,7 +15,7 @@ public:
 		QMap<QString, Sample> next;
 		std::optional<QJsonObject> changed;
 		static const QRegularExpression score(" \\(score [0-9.eE+\\-]+\\)");
-		for (const auto &v : evidence) {
+		for (const auto v : evidence) {
 			auto row = v.toObject();
 			const auto family = row.value("family").toString(), kind = row.value("kind").toString(),
 				   channel = row.value("channel").toString();

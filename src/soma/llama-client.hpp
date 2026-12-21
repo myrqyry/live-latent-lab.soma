@@ -200,7 +200,7 @@ public:
 			"Current catalog: " + QString::fromUtf8(QJsonDocument(catalog).toJson(QJsonDocument::Compact));
 		QJsonArray messages{QJsonObject{{"role", "system"}, {"content", policy}}};
 		if (conversational)
-			for (const auto &turn : history)
+			for (const auto turn : history)
 				messages.append(turn);
 		messages.append(QJsonObject{{"role", "user"}, {"content", question}});
 		if (!validRequest(port, model, messages, key, maxTokens))

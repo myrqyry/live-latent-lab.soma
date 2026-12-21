@@ -1,0 +1,2 @@
+# Preserve upstream vendored stb source bytes; format project-owned code instead.
+DisableFormat: true

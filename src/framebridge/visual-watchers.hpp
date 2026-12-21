@@ -404,7 +404,7 @@ public:
 		    o.value("version") != 1 || !o.value("rules").isArray() || a.size() > maxRules)
 			return false;
 		Registry next;
-		for (const auto &v : a) {
+		for (const auto v : a) {
 			auto r = Rule::decode(v.toObject());
 			if (!r || !next.add(*r))
 				return false;

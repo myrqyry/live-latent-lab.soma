@@ -14,7 +14,7 @@ public:
 		if (now.program.isEmpty() || trigger.isEmpty() || recipe.collection != now.collection ||
 		    !valid_recipe(recipe.steps))
 			return reject("Invalid collection, scene or recipe.");
-		for (const auto &v : recipe.steps)
+		for (const auto v : recipe.steps)
 			if (v.toObject().value("op") == "set_current_program_scene")
 				return reject("Scene-switch steps are manual only; save a recipe without them.");
 		QString name;

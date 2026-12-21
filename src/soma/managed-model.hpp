@@ -381,7 +381,7 @@ private:
 				return;
 			bool healthy = false;
 			MediaCapabilities declared;
-			for (const auto &entry : body.value("data").toArray())
+			for (const auto entry : body.value("data").toArray())
 				if (entry.toObject().value("id").toString() == alias_) {
 					healthy = true;
 					declared = MediaCapabilities::fromModel(entry.toObject());

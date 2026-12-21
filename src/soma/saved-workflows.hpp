@@ -20,7 +20,7 @@ inline bool valid_recipe(const QJsonArray &steps)
 	if (steps.isEmpty() || steps.size() > 4 || QJsonDocument(steps).toJson(QJsonDocument::Compact).size() > 8192)
 		return false;
 	QStringList seen;
-	for (const auto &v : steps) {
+	for (const auto v : steps) {
 		auto o = v.toObject();
 		auto op = o.value("op").toString();
 		auto value = o.value("value");
@@ -106,7 +106,7 @@ public:
 		    root.value("workflows").toArray().size() > 32)
 			return fail("Invalid workflows; preserved.");
 		QVector<SavedWorkflow> next;
-		for (const auto &v : root.value("workflows").toArray()) {
+		for (const auto v : root.value("workflows").toArray()) {
 			auto o = v.toObject();
 			SavedWorkflow r{o.value("id").toString(), o.value("name").toString(),
 					o.value("collection").toString(), o.value("steps").toArray()};

@@ -341,7 +341,7 @@ int main(int argc, char **argv)
 			if (raw->toPlainText() != "{}")
 				SOMA_TEST_FAIL(193);
 			QJsonObject expected;
-			for (const auto &entry : soma::overlay_options(name)) {
+			for (const auto entry : soma::overlay_options(name)) {
 				const auto def = entry.toObject();
 				const auto key = def.value("key").toString();
 				const auto kind = def.value("kind").toString();

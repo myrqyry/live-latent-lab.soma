@@ -128,7 +128,7 @@ public:
 		    root.value("imported").toArray().size() > 12)
 			return fail("Invalid skill settings; preserved.");
 		QStringList seen;
-		for (const auto &v : root.value("disabled").toArray()) {
+		for (const auto v : root.value("disabled").toArray()) {
 			auto name = v.toString();
 			auto it = std::find_if(next.begin(), next.end(), [&](const auto &s) { return s.name == name; });
 			if (it == next.end() || seen.contains(name))
@@ -136,7 +136,7 @@ public:
 			seen.append(name);
 			it->enabled = false;
 		}
-		for (const auto &v : root.value("imported").toArray()) {
+		for (const auto v : root.value("imported").toArray()) {
 			auto o = v.toObject();
 			DomainSkill s{o.value("name").toString(), o.value("description").toString(),
 				      o.value("body").toString(), o.value("enabled").toBool(), false};

@@ -143,7 +143,7 @@ inline QString overlay_prompt(const QString &view, const QString &question, cons
 	if (view != prior.view || question.trimmed().isEmpty() || question.toUtf8().size() > 1024)
 		return {};
 	QString rules;
-	for (const auto &v : overlay_options(view)) {
+	for (const auto v : overlay_options(view)) {
 		auto d = v.toObject();
 		auto k = d.value("kind").toString();
 		QString rule;
@@ -151,7 +151,7 @@ inline QString overlay_prompt(const QString &view, const QString &question, cons
 			rule = "boolean";
 		else if (k == "select") {
 			QStringList choices;
-			for (const auto &c : d.value("choices").toArray())
+			for (const auto c : d.value("choices").toArray())
 				choices.append(c.toString());
 			rule = choices.join("|");
 		} else

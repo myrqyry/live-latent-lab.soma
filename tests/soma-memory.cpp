@@ -13,10 +13,134 @@
 #include <QTcpSocket>
 #include <QTimer>
 #include <cstdio>
+#include <cmath>
+#include <algorithm>
+#include <random>
+
+// Regression guardrail: the query fast path must remain bit-for-bit identical
+// to the original per-row dot/norm algorithm on shapes, ties and invalid inputs.
+namespace {
+double ref_norm(const QJsonArray &a)
+{
+	if (a.isEmpty() || a.size() > 2048)
+		return 0;
+	double sum = 0;
+	for (const auto &v : a) {
+		if (!v.isDouble() || !std::isfinite(v.toDouble()))
+			return 0;
+		sum += v.toDouble() * v.toDouble();
+	}
+	return std::isfinite(sum) && sum > 0 ? std::sqrt(sum) : 0;
+}
+std::optional<QVector<soma::VectorIndex::Hit>> ref_search(soma::VectorIndex &idx, const QJsonArray &q)
+{
+	const double qn = ref_norm(q);
+	if (!(qn > 0))
+		return std::nullopt;
+	auto data = idx.rows();
+	if (!data)
+		return std::nullopt;
+	QVector<soma::VectorIndex::Hit> hits;
+	for (const auto &r : *data) {
+		if (r.vector.size() != q.size())
+			return std::nullopt;
+		double dot = 0;
+		for (qsizetype i = 0; i < q.size(); ++i)
+			dot += q[i].toDouble() * r.vector[i].toDouble();
+		hits.append({r.id, r.mime, r.source, r.note, r.created,
+			     std::clamp(dot / (qn * ref_norm(r.vector)), -1., 1.)});
+	}
+	std::stable_sort(hits.begin(), hits.end(),
+			 [](const auto &a, const auto &b) { return a.score > b.score; });
+	if (hits.size() > 5)
+		hits.resize(5);
+	return hits;
+}
+bool same_hits(const std::optional<QVector<soma::VectorIndex::Hit>> &a,
+	       const std::optional<QVector<soma::VectorIndex::Hit>> &b)
+{
+	if (!a || !b)
+		return !a && !b;
+	if (a->size() != b->size())
+		return false;
+	for (qsizetype i = 0; i < a->size(); ++i)
+		if ((*a)[i].id != (*b)[i].id || (*a)[i].score != (*b)[i].score)
+			return false;
+	return true;
+}
+} // namespace
+
+static int search_equivalence_checks()
+{
+	QTemporaryDir storage;
+	const QString space(64, 'a');
+	soma::VectorIndex index(storage.path(), space);
+	std::mt19937 rng(12345);
+	std::vector<QJsonArray> rows;
+	for (int i = 0; i < 128; ++i) {
+		QJsonArray v;
+		double s = 0;
+		for (int d = 0; d < 64; ++d) {
+			const double x = ((i * 31 + d * 17) % 1000) / 500.0 - 1.0;
+			v.append(x);
+			s += x * x;
+		}
+		const double inv = 1.0 / std::sqrt(s);
+		for (qsizetype d2 = 0; d2 < v.size(); ++d2)
+			v[d2] = v[d2].toDouble() * inv;
+		rows.push_back(v);
+		if (index.put("text", "s" + QString::number(i), "n" + QString::number(i), v).isEmpty())
+			return 70;
+	}
+	for (int t = 0; t < 400; ++t) {
+		QJsonArray q;
+		switch (t % 6) {
+		case 0:
+			q = rows[rng() % 128];
+			break;
+		case 1:
+			for (const auto &v : rows[rng() % 128])
+				q.append(v.toDouble() * ((rng() % 1000) / 1000.0));
+			break;
+		case 2:
+			for (int d = 0; d < 64; ++d)
+				q.append((rng() % 2000) / 1000.0 - 1.0);
+			break;
+		case 3:
+			q = QJsonArray{}; // empty -> invalid query
+			break;
+		case 4:
+			q = QJsonArray{1, 2, 3}; // dimension mismatch
+			break;
+		default:
+			q = QJsonArray{0.};
+			for (int d = 0; d < 64; ++d)
+				q.append(0.); // zero vector
+			break;
+		}
+		if (!same_hits(index.search(q), ref_search(index, q)))
+			return 71;
+	}
+	// Non-numeric and non-finite query elements must also be rejected the same way.
+	const QJsonArray bad_type{1., QStringLiteral("x"), 3.};
+	const QJsonArray bad_inf{1., HUGE_VAL, 3.};
+	if (!same_hits(index.search(bad_type), ref_search(index, bad_type)))
+		return 72;
+	if (!same_hits(index.search(bad_inf), ref_search(index, bad_inf)))
+		return 73;
+	// Tie-breaking is stable: identical queries must yield identical order.
+	auto a = index.search(rows.front());
+	auto b = index.search(rows.front());
+	if (!a || !b || !same_hits(a, b))
+		return 74;
+	return 0;
+}
 
 int main(int argc, char **argv)
 {
 	QCoreApplication app(argc, argv);
+	if (const int rc = search_equivalence_checks())
+		return rc;
 	{
 		QTemporaryDir storage;
 		const QString space(64, 'a'), other(64, 'b');

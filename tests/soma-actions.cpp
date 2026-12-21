@@ -158,6 +158,12 @@ int main(int argc, char **argv)
 		obs_data_release(settings);
 		if (!tinted)
 			return 128;
+		if (soma::property_color_string(0xff403020, true) != "#203040FF" ||
+		    soma::property_color_string(0xff403020, false) != "#203040" ||
+		    soma::property_native_color("#203040FF", 0) != 0xff403020 ||
+		    soma::property_native_color("#12345680", 0) != 0x80563412 ||
+		    soma::property_native_color("#123456", 0xaa000000) != 0xaa563412)
+			return 250;
 		if (editor.prepare(
 			    QString(R"({"op":"set_plugin_property","target":"a1","value":{"key":"tint","before":"#12345680","after":"#XYZ"}})"),
 			    snap, false, true))

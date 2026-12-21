@@ -1,6 +1,8 @@
 #pragma once
 #include "construction-tools.hpp"
 #include <obs.h>
+#include <graphics/vec4.h>
+#include <cmath>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -69,8 +71,12 @@ class SceneConstruction {
 	}
 	static long long nativeColor(const QString &rgb)
 	{
-		const auto n = rgb.mid(1).toUInt(nullptr, 16);
-		return 0xff000000ULL | ((n >> 16) & 255) | (n & 0xff00) | ((n & 255) << 16);
+		const auto red = rgb.mid(1, 2).toUInt(nullptr, 16);
+		const auto green = rgb.mid(3, 2).toUInt(nullptr, 16);
+		const auto blue = rgb.mid(5, 2).toUInt(nullptr, 16);
+		struct vec4 color;
+		vec4_set(&color, red / 255.0f, green / 255.0f, blue / 255.0f, 1.0f);
+		return qint64(vec4_to_rgba(&color));
 	}
 	static bool settingsMatch(obs_source_t *source, const Layer &layer)
 	{

@@ -100,11 +100,7 @@ private:
 			vec4 black;
 			vec4_set(&black, 0, 0, 0, 1);
 			gs_clear(GS_CLEAR_COLOR, &black, 0, 0);
-			if (obs_source_get_output_flags(source) & OBS_SOURCE_CUSTOM_DRAW)
-				obs_source_video_render(source);
-			else if (auto *effect = obs_get_base_effect(OBS_EFFECT_DEFAULT))
-				while (gs_effect_loop(effect, "Draw"))
-					obs_source_video_render(source);
+			obs_source_video_render(source);
 			gs_blend_state_pop();
 			gs_matrix_pop();
 			gs_projection_pop();

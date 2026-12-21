@@ -33,6 +33,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QTemporaryFile>
+#include <QTemporaryDir>
 #include <QFileDialog>
 #include <QInputDialog>
 #include <QLabel>
@@ -4375,6 +4376,24 @@ void run(QMainWindow *main)
 	obs_sceneitem_addref(item);
 	auto retainedItem = std::shared_ptr<obs_sceneitem_t>(item, obs_sceneitem_release);
 	if (qEnvironmentVariableIsEmpty("SOMA_REAL_RUNTIME")) {
+		QTemporaryDir boundsDir;
+		bool boundsRefused = boundsDir.isValid();
+		if (boundsRefused) {
+			const auto boundsPath = boundsDir.filePath("oversized.png");
+			calldata_t bounds{};
+			calldata_init(&bounds);
+			calldata_set_string(&bounds, "scene_name", "Soma fixture second scene");
+			calldata_set_string(&bounds, "path", qPrintable(boundsPath));
+			calldata_set_int(&bounds, "width", 100000);
+			calldata_set_int(&bounds, "height", 100000);
+			const bool called =
+				proc_handler_call(obs_get_proc_handler(), "soma_framebuffer_render_scene", &bounds);
+			boundsRefused = called && calldata_int(&bounds, "success") == 0 && !QFile::exists(boundsPath);
+			calldata_free(&bounds);
+		}
+		fprintf(stderr, "Framebuffer render bounds: oversized dimensions refused=%d\n", boundsRefused);
+		if (!boundsRefused)
+			return finish(main, false, "oversized framebuffer render not refused");
 		if (!externalAssistantControls(main, scene))
 			return finish(main, false, "external Assistant controls failed");
 		if (!copilotControls(main, scene))

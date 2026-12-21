@@ -900,6 +900,38 @@ public:
 		return out;
 	}
 };
+inline QJsonObject inspection_filter_target(const InspectionTarget &selected)
+{
+	if (selected.owner.isEmpty() || selected.ownerName.isEmpty())
+		return {};
+	InspectionRef parent(obs_get_source_by_uuid(selected.owner.toUtf8().constData()), obs_source_release);
+	if (!parent || obs_source_removed(parent.get()) || source_uuid(parent.get()) != selected.owner ||
+	    source_name(parent.get()) != selected.ownerName)
+		return {};
+	struct Lookup {
+		const InspectionTarget *selected;
+		obs_source_t *next;
+		InspectionTarget target;
+		bool found = false;
+	} lookup{&selected, parent.get(), {}, false};
+	obs_source_enum_filters(
+		parent.get(),
+		[](obs_source_t *p, obs_source_t *filter, void *opaque) {
+			auto &l = *static_cast<Lookup *>(opaque);
+			if (l.found)
+				return;
+			if (inspection_identity(filter, p) == *l.selected) {
+				l.target = inspection_identity(l.next);
+				l.found = true;
+				return;
+			}
+			l.next = filter;
+		},
+		&lookup);
+	if (!lookup.found || !inspection_valid(lookup.target))
+		return {};
+	return {{"name", lookup.target.name}, {"source_type", lookup.target.type}};
+}
 inline std::optional<QJsonObject> inspect_target(const InspectionTarget &selected)
 {
 	const auto catalog = inspection_catalog();
@@ -931,9 +963,9 @@ inline std::optional<QJsonObject> inspect_target(const InspectionTarget &selecte
 		out["monitoring_type"] = int(obs_source_get_monitoring_type(s));
 	}
 	if (!selected.owner.isEmpty()) {
-		auto target = inspection_identity(obs_filter_get_target(s));
-		if (inspection_valid(target))
-			out["filter_target"] = QJsonObject{{"name", target.name}, {"source_type", target.type}};
+		const auto target = inspection_filter_target(selected);
+		if (!target.isEmpty())
+			out["filter_target"] = target;
 	}
 	QSet<QString> publicSources;
 	for (const auto &r : catalog.rows)

@@ -1,4 +1,4 @@
-# Live Latent Lab — Soma (lll.soma)
+# Live Latent Lab: Soma (lll.soma)
 
 Local-first language, memory, perception and agent orchestration for OBS.
 Soma is the intended native evolution of Stagehand, not a competing

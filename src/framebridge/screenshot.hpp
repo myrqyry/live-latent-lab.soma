@@ -11,6 +11,12 @@
 // Returns true on success, false on any I/O or encoding error.
 bool fc_write_png(const std::string &path, const std::vector<uint8_t> &rgba, uint32_t width, uint32_t height);
 
+inline bool fc_render_dimensions_valid(uint32_t width, uint32_t height)
+{
+	constexpr uint64_t maxPixels = 16 * 1024 * 1024;
+	return width && height && width <= 16384 && height <= 16384 && uint64_t(width) * height <= maxPixels;
+}
+
 // Render a named OBS scene/source on-demand (even if it is not currently
 // displayed), capture the result and write it to `path` as a PNG.
 //

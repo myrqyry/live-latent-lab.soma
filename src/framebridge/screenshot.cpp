@@ -1,11 +1,8 @@
 /*===========================================================================
   screenshot.cpp — PNG writing via stb_image_write
   ---------------------------------------------------------------------------
-  stb_image_write.h must be present under third_party/stb/.
-  If it is missing, run:
-    curl -Lo third_party/stb/stb_image_write.h \
-         https://raw.githubusercontent.com/nothings/stb/master/stb_image_write.h
-  or retrieve it from https://github.com/nothings/stb
+  stb_image_write.h is vendored under src/framebridge/stb/.
+  Retrieve it from https://github.com/nothings/stb if it is missing.
 ===========================================================================*/
 
 // Compile the stb_image_write implementation exactly ONCE here.
@@ -79,11 +76,26 @@ bool fc_render_scene_png(const std::string &scene_name, const std::string &path,
 		width = 1920; // absolute fallback
 	if (height == 0)
 		height = 1080;
+	if (!fc_render_dimensions_valid(width, height)) {
+		blog(LOG_WARNING, "[obs-framebridge] render_scene_png: refused dimensions %ux%u", width, height);
+		obs_source_release(source);
+		return false;
+	}
 
 	obs_enter_graphics();
 
 	gs_texrender_t *tr = gs_texrender_create(GS_RGBA, GS_ZS_NONE);
 	gs_stagesurf_t *surf = gs_stagesurface_create(width, height, GS_RGBA);
+	if (!tr || !surf) {
+		blog(LOG_WARNING, "[obs-framebridge] render_scene_png: failed to allocate capture resources");
+		if (surf)
+			gs_stagesurface_destroy(surf);
+		if (tr)
+			gs_texrender_destroy(tr);
+		obs_leave_graphics();
+		obs_source_release(source);
+		return false;
+	}
 
 	gs_texrender_reset(tr);
 	bool rendered = false;
@@ -118,23 +130,31 @@ bool fc_render_scene_png(const std::string &scene_name, const std::string &path,
 
 	if (rendered) {
 		gs_texture_t *tex = gs_texrender_get_texture(tr);
-		gs_stage_texture(surf, tex);
-
-		// Flush so the GPU has finished writing before we map.
-		gs_flush();
-
-		uint8_t *data = nullptr;
-		uint32_t linesize = 0;
-		if (gs_stagesurface_map(surf, &data, &linesize)) {
-			pixels.resize((size_t)width * height * 4);
-			for (uint32_t row = 0; row < height; ++row) {
-				memcpy(pixels.data() + (size_t)row * width * 4, data + (size_t)row * linesize,
-				       (size_t)width * 4);
-			}
-			gs_stagesurface_unmap(surf);
-			mapped = true;
+		if (!tex) {
+			blog(LOG_WARNING, "[obs-framebridge] render_scene_png: no render target texture");
 		} else {
-			blog(LOG_WARNING, "[obs-framebridge] render_scene_png: failed to map stage surface");
+			gs_stage_texture(surf, tex);
+
+			// Flush so the GPU has finished writing before we map.
+			gs_flush();
+
+			uint8_t *data = nullptr;
+			uint32_t linesize = 0;
+			if (gs_stagesurface_map(surf, &data, &linesize)) {
+				if (data && linesize >= (size_t)width * 4) {
+					pixels.resize((size_t)width * height * 4);
+					for (uint32_t row = 0; row < height; ++row)
+						memcpy(pixels.data() + (size_t)row * width * 4,
+						       data + (size_t)row * linesize, (size_t)width * 4);
+					mapped = true;
+				} else {
+					blog(LOG_WARNING,
+					     "[obs-framebridge] render_scene_png: invalid staged frame mapping");
+				}
+				gs_stagesurface_unmap(surf);
+			} else {
+				blog(LOG_WARNING, "[obs-framebridge] render_scene_png: failed to map stage surface");
+			}
 		}
 	}
 

@@ -9,6 +9,8 @@ namespace soma {
 // One explicit two-second capture, mono 16 kHz PCM. The source callback
 // serializes producers. The GUI reads only after callback removal drains it.
 // No allocation, I/O, inference or blocking lock in the callback.
+// OBS delivers mixer-format AUDIO_FORMAT_FLOAT_PLANAR planes to source
+// capture callbacks, so a->data[0..channels-1] are per-channel float planes.
 class AudioEvidence {
 public:
 	static constexpr unsigned count = 32000;

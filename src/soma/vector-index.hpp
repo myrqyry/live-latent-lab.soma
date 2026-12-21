@@ -93,7 +93,24 @@ public:
 	}
 	std::optional<QVector<Hit>> search(const QJsonArray &q)
 	{
-		const double qn = norm(q);
+		// Convert the query once: the same values are re-read for every
+		// record today, and each row's norm is a second full pass. This
+		// keeps the identical dot accumulation order and the identical
+		// ascending norm order, so scores are bit-for-bit unchanged.
+		QVector<double> qd;
+		qd.reserve(q.size());
+		double qn = 0;
+		const bool q_ok = !q.isEmpty() && q.size() <= 2048;
+		for (const auto &v : q) {
+			if (!q_ok || !v.isDouble() || !std::isfinite(v.toDouble())) {
+				error_ = "Invalid query vector.";
+				return {};
+			}
+			const double x = v.toDouble();
+			qd.append(x);
+			qn += x * x;
+		}
+		qn = std::sqrt(qn);
 		if (!(qn > 0)) {
 			error_ = "Invalid query vector.";
 			return {};
@@ -107,11 +124,14 @@ public:
 				error_ = "Embedding dimension mismatch.";
 				return {};
 			}
-			double dot = 0;
-			for (qsizetype i = 0; i < q.size(); ++i)
-				dot += q[i].toDouble() * r.vector[i].toDouble();
+			double dot = 0, rn = 0;
+			for (qsizetype i = 0; i < q.size(); ++i) {
+				const double x = r.vector[i].toDouble();
+				dot += qd[i] * x;
+				rn += x * x;
+			}
 			hits.append({r.id, r.mime, r.source, r.note, r.created,
-				     std::clamp(dot / (qn * norm(r.vector)), -1., 1.)});
+				     std::clamp(dot / (qn * std::sqrt(rn)), -1., 1.)});
 		}
 		std::stable_sort(hits.begin(), hits.end(),
 				 [](const Hit &a, const Hit &b) { return a.score > b.score; });

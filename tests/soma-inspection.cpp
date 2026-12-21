@@ -1,6 +1,7 @@
 #include "soma/audio-evidence.hpp"
 #include <util/platform.h>
 #include "soma/obs-inspection.hpp"
+#include "framebridge/screenshot.hpp"
 #include "soma/managed-model.hpp"
 #include "soma/llama-client.hpp"
 #include <QEventLoop>
@@ -139,6 +140,10 @@ int main(int argc, char **argv)
 	QCoreApplication app(argc, argv);
 	if (argc == 3)
 		return probe_retro_provider(argv[1], argv[2]);
+	if (fc_render_dimensions_valid(0, 1) || fc_render_dimensions_valid(1, 0) ||
+	    fc_render_dimensions_valid(16385, 1) || fc_render_dimensions_valid(100000, 100000) ||
+	    !fc_render_dimensions_valid(1, 1) || !fc_render_dimensions_valid(4096, 4096))
+		return 202;
 	// Log findings are typed evidence, not raw log text or a root-cause verdict.
 	const auto log = soma::analyze_obs_log(
 		QStringLiteral("12:00:01.001: Failed to load module file '/private/SECRET_PLUGIN.so'\n"
@@ -394,7 +399,9 @@ int main(int argc, char **argv)
 	if (!sceneSnap || sceneSnap->value("items").toArray().size() != 2)
 		return 9;
 	auto filterSnap = soma::inspect_target(filterTarget);
-	if (!filterSnap)
+	if (!filterSnap ||
+	    filterSnap->value("filter_target").toObject().value("name").toString() != "Visible microphone" ||
+	    filterSnap->value("filter_target").toObject().value("source_type").toString() != "soma.inspect.fixture")
 		return 10;
 	const QJsonObject broadcast{{"program_scene", "Fixture scene"},
 				    {"streaming", false},
@@ -499,6 +506,20 @@ int main(int argc, char **argv)
 	if (!other)
 		return 20;
 	obs_source_filter_add(source, other);
+	{
+		soma::InspectionTarget secondFilter;
+		for (const auto &r : soma::inspection_catalog().rows)
+			if (r.name == "Second filter")
+				secondFilter = r;
+		auto secondSnap = soma::inspect_target(secondFilter);
+		auto firstSnap = soma::inspect_target(filterTarget);
+		if (secondFilter.uuid.isEmpty() || !secondSnap || !firstSnap ||
+		    secondSnap->value("filter_target").toObject().value("name").toString() != "Fixture filter" ||
+		    secondSnap->value("filter_target").toObject().value("source_type").toString() !=
+			    "soma.inspect.filter" ||
+		    firstSnap->value("filter_target").toObject().value("name").toString() != "Visible microphone")
+			return 200;
+	}
 	obs_source_set_audio_mixers(source, 5);
 	obs_source_set_sync_offset(source, 12000000);
 	auto *group = obs_scene_add_group(scene, "Nested fixture");

@@ -341,8 +341,10 @@ public:
 			}
 			if (localReview_ && !runtime_->localRecallBinding(*localReview_))
 				invalidate();
-			if (localFetching_ && (localBinding_ != runtime_->localIndex().bindingRevision() ||
-					       !runtime_->localIndex().usable() || !runtime_->embeddingBusy()))
+			if (localFetching_ &&
+			    (localBinding_ != runtime_->localIndex().bindingRevision() ||
+			     (!runtime_->localIndex().busy() &&
+			      (!runtime_->localIndex().usable() || !runtime_->embeddingBusy()))))
 				invalidate();
 			updateControls();
 		});

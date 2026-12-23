@@ -7,6 +7,7 @@
 #include "cost-profile-library.hpp"
 #include "local-index-binding.hpp"
 #include "local-recall.hpp"
+#include "state-listeners.hpp"
 #include "model-profiles.hpp"
 #include "agent-profiles.hpp"
 #include "domain-skills.hpp"
@@ -29,6 +30,7 @@ struct ExternalGenerationTarget {
 // callbacks. Independent lanes are bounded to one pending request each.
 class Synapse final : public QObject {
 public:
+	Q_DISABLE_COPY_MOVE(Synapse);
 	using Read = std::function<std::optional<Observation>(Family, const Endpoint &)>;
 	using ReadRenderPressure = std::function<bool()>;
 	static bool renderBudgetPressed(uint64_t averageNs, uint32_t fpsNum, uint32_t fpsDen)
@@ -73,6 +75,9 @@ public:
 		agents_.load();
 		skills_.load();
 		workflows_.load();
+		managedListener_ = managed_.listeners().add([this] { listeners_.notify(); });
+		embeddingListener_ = embedding_.listeners().add([this] { listeners_.notify(); });
+		profileListener_ = profiles_.listeners().add([this] { listeners_.notify(); });
 		embedding_.onLost = [this] {
 			embedClient_.cancel();
 			auto cb = std::move(embedCompletion_);
@@ -104,6 +109,7 @@ public:
 	const std::optional<Endpoint> &soundSelection() const { return sound_; }
 	const QString &status() const { return status_; }
 	std::function<void()> onChanged, onInvalidated;
+	StateListenerSet &listeners() { return listeners_; }
 	bool startPerception(std::optional<Endpoint> sight, std::optional<Endpoint> sound)
 	{
 		if (!active_ || running() || !read_ || (!sight && !sound))
@@ -130,8 +136,7 @@ public:
 		sound_.reset();
 		status_.clear();
 		invalidate();
-		if (onChanged)
-			onChanged();
+		notifyChanged();
 	}
 	QJsonArray evidence()
 	{
@@ -260,29 +265,31 @@ public:
 			return false;
 		retireSuggestion("Suggestion yielded to interactive request.");
 		const bool accepted =
-			llama_.chatMessages(port, model, messages, std::move(cb), key, maxTokens, jsonObject);
-		if (accepted)
+			llama_.chatMessages(port, model, messages, withNotifications(std::move(cb)), key, maxTokens, jsonObject);
+		if (accepted) {
 			++chatRevision_;
+			notifyChanged();
+		}
 		return accepted;
 	}
 	bool retrieve(quint16 port, const QString &key, const QString &collection, const QString &query,
 		      MemoryClient::Completion cb)
 	{
-		return active_ && retrieval_.search(port, key, collection, query, std::move(cb));
+		return active_ && retrieval_.search(port, key, collection, query, withNotifications(std::move(cb)));
 	}
 	bool create(quint16 port, const QString &key, const QString &collection, MemoryClient::Completion cb)
 	{
-		return active_ && memory_.create(port, key, collection, std::move(cb));
+		return active_ && memory_.create(port, key, collection, withNotifications(std::move(cb)));
 	}
 	bool ingest(quint16 port, const QString &key, const QString &collection, const QString &text,
 		    const QString &source, MemoryClient::Completion cb)
 	{
-		return active_ && memory_.ingest(port, key, collection, text, source, std::move(cb));
+		return active_ && memory_.ingest(port, key, collection, text, source, withNotifications(std::move(cb)));
 	}
 	bool search(quint16 port, const QString &key, const QString &collection, const QString &query,
 		    MemoryClient::Completion cb)
 	{
-		return active_ && memory_.search(port, key, collection, query, std::move(cb));
+		return active_ && memory_.search(port, key, collection, query, withNotifications(std::move(cb)));
 	}
 	ManagedModel &managed() { return managed_; }
 	ModelProfiles &profiles() { return profiles_; }
@@ -348,13 +355,14 @@ public:
 	{
 		embedClient_.cancel();
 		embedCompletion_ = {};
+		notifyChanged();
 	}
 	bool embedManaged(const QString &text, MemoryClient::Completion completion)
 	{
 		auto target = embedding_.target();
 		if (!active_ || !target || !completion || embeddingBusy())
 			return false;
-		embedCompletion_ = std::move(completion);
+		embedCompletion_ = withNotifications(std::move(completion));
 		if (embedClient_.embed(target->port, target->key, target->model, text,
 				       [this](QJsonObject result, QString error) {
 					       auto cb = std::move(embedCompletion_);
@@ -372,7 +380,7 @@ public:
 		if (!active_ || !target || !target->projectorConfigured || !target->media.permits(mime) ||
 		    !completion || embeddingBusy())
 			return false;
-		embedCompletion_ = std::move(completion);
+		embedCompletion_ = withNotifications(std::move(completion));
 		if (embedClient_.embedMedia(target->port, target->key, target->model, mime, bytes,
 					    [this](QJsonObject result, QString error) {
 						    auto cb = std::move(embedCompletion_);
@@ -403,15 +411,24 @@ public:
 				cb({}, error);
 				return;
 			}
-			auto index = localIndex_.index();
-			if (!index || embedding_.revision() != rev || localIndex_.identity() != space ||
-			    localIndex_.bindingRevision() != binding) {
-				cb({}, "Embedding space changed; nothing stored.");
-				return;
-			}
-			auto id = index->put(mime, source, note, VectorIndex::vector(r));
-			cb(id.isEmpty() ? QJsonObject{} : QJsonObject{{"id", id}, {"space", space}},
-			   id.isEmpty() ? index->error() : QString{});
+			struct Result {
+				QString id, error;
+			};
+			auto result = std::make_shared<Result>();
+			localIndex_.runIndex(
+				[result, mime, source, note, vector = VectorIndex::vector(r)](VectorIndex &index) {
+					result->id = index.put(mime, source, note, vector);
+					result->error = index.error();
+				},
+				[this, space, rev, binding, cb = std::move(cb), result](bool current, QString error) mutable {
+					if (!current || embedding_.revision() != rev || localIndex_.identity() != space ||
+				    localIndex_.bindingRevision() != binding) {
+						cb({}, error.isEmpty() ? QStringLiteral("Embedding space changed; nothing stored.") : error);
+						return;
+					}
+					cb(result->id.isEmpty() ? QJsonObject{} : QJsonObject{{"id", result->id}, {"space", space}},
+					   result->id.isEmpty() ? result->error : QString{});
+				});
 		};
 		return mime == "text" ? embedManaged(note, std::move(complete))
 				      : embedManagedMedia(mime, media, std::move(complete));
@@ -424,33 +441,44 @@ public:
 		if (space.isEmpty() || !cb || query.trimmed().isEmpty() || query.toUtf8().size() > 8192 ||
 		    query.contains(QChar(0)))
 			return false;
-		return embedManaged(query, [this, space, rev, binding, cb = std::move(cb)](QJsonObject r,
+		return embedManaged(query, [this, space, rev, binding, query, cb = std::move(cb)](QJsonObject r,
 											   QString error) {
 			if (!error.isEmpty()) {
 				cb({}, error);
 				return;
 			}
-			auto index = localIndex_.index();
-			if (!index || embedding_.revision() != rev || localIndex_.identity() != space ||
-			    localIndex_.bindingRevision() != binding) {
-				cb({}, "Embedding space changed; query discarded.");
-				return;
-			}
-			auto hits = index->search(VectorIndex::vector(r));
-			if (!hits) {
-				cb({}, index->error());
-				return;
-			}
-			QJsonArray data;
-			for (const auto &h : *hits)
-				data.append(QJsonObject{{"id", h.id},
+			struct Result {
+				std::optional<QVector<VectorIndex::Hit>> hits;
+				QString error;
+			};
+			auto result = std::make_shared<Result>();
+			localIndex_.runIndex(
+				[result, vector = VectorIndex::vector(r), query](VectorIndex &index) {
+					result->hits = index.search(vector, query);
+					result->error = index.error();
+				},
+				[this, space, rev, binding, cb = std::move(cb), result](bool current, QString error) mutable {
+					if (!current || embedding_.revision() != rev || localIndex_.identity() != space ||
+					    localIndex_.bindingRevision() != binding) {
+						cb({}, error.isEmpty() ? QStringLiteral("Embedding space changed; query discarded.") : error);
+						return;
+					}
+					if (!result->hits) {
+						cb({}, result->error);
+						return;
+					}
+					QJsonArray data;
+					for (const auto &h : *result->hits)
+						data.append(QJsonObject{{"id", h.id},
 							{"mime", h.mime},
 							{"source", h.source},
 							{"note", h.note},
 							{"created", h.created},
-							{"score", h.score}});
-			cb(QJsonObject{{"data", data}, {"space", space}, {"binding_revision", QString::number(binding)}},
-			   {});
+							{"score", h.score},
+							{"cosine_score", h.cosineScore}});
+					cb(QJsonObject{{"data", data}, {"space", space}, {"binding_revision", QString::number(binding)}},
+					   {});
+				});
 		});
 	}
 	std::optional<LocalRecall> prepareLocalRecall(const QJsonObject &receipt)
@@ -480,7 +508,7 @@ public:
 		if (!cost)
 			return {};
 		QString line =
-			QString("Last completed non-streamed text request: %1 ms end-to-end").arg(cost->elapsedMs);
+			QString("Last completed text request: %1 ms end-to-end").arg(cost->elapsedMs);
 		if (cost->promptTokens)
 			line += QString(" · %1 input tokens").arg(*cost->promptTokens);
 		if (cost->completionTokens)
@@ -525,11 +553,13 @@ public:
 			return false;
 		retireSuggestion("Suggestion yielded to interactive action proposal.");
 		const bool accepted = llama_.chatActionTools(target.port, target.model, prompt, tools, multi,
-							     std::move(completion), target.key, maxTokens,
+							     withNotifications(std::move(completion)), target.key, maxTokens,
 							     conversational, history, std::move(readSense),
 							     searchProgram);
-		if (accepted)
+		if (accepted) {
 			++chatRevision_;
+			notifyChanged();
+		}
 		return accepted;
 	}
 
@@ -547,7 +577,7 @@ public:
 		retireSuggestion("Suggestion yielded to interactive action proposal.");
 		if (!active_ || managedCompletion_ || chatBusy() || peer_.busy())
 			return false;
-		managedCompletion_ = std::move(completion);
+		managedCompletion_ = withNotifications(std::move(completion));
 		if (llama_.chatActionTools(
 			    target->port, target->model, prompt, tools, multi,
 			    [this](QString t, QString e) {
@@ -557,6 +587,7 @@ public:
 			    },
 			    target->key, maxTokens, conversational, history, std::move(readSense), searchProgram)) {
 			++chatRevision_;
+			notifyChanged();
 			return true;
 		}
 		managedCompletion_ = {};
@@ -578,9 +609,11 @@ public:
 			return false;
 		retireSuggestion("Suggestion yielded to interactive image request.");
 		const bool accepted = llama_.chatMediaBatch(target.port, target.model, prompt, media,
-							    std::move(completion), target.key, maxTokens, true);
-		if (accepted)
+							    withNotifications(std::move(completion)), target.key, maxTokens, true);
+		if (accepted) {
 			++chatRevision_;
+			notifyChanged();
+		}
 		return accepted;
 	}
 
@@ -602,7 +635,7 @@ public:
 		retireSuggestion("Suggestion yielded to interactive media request.");
 		if (!active_ || managedCompletion_ || chatBusy() || peer_.busy())
 			return false;
-		managedCompletion_ = std::move(completion);
+		managedCompletion_ = withNotifications(std::move(completion));
 		if (llama_.chatMediaBatch(
 			    target->port, target->model, prompt, media,
 			    [this](QString text, QString error) {
@@ -612,6 +645,7 @@ public:
 			    },
 			    target->key, maxTokens)) {
 			++chatRevision_;
+			notifyChanged();
 			return true;
 		}
 		managedCompletion_ = {};
@@ -625,9 +659,11 @@ public:
 			return false;
 		retireSuggestion("Suggestion yielded to interactive stream.");
 		const bool accepted =
-			stream_.chat(port, model, prompt, std::move(progress), std::move(completion), key, maxTokens);
-		if (accepted)
+			stream_.chat(port, model, prompt, std::move(progress), withNotifications(std::move(completion)), key, maxTokens);
+		if (accepted) {
 			++chatRevision_;
+			notifyChanged();
+		}
 		return accepted;
 	}
 	bool chatManagedStream(const QString &prompt, StreamClient::Progress progress,
@@ -638,7 +674,8 @@ public:
 		    !StreamClient::validRequest(target->port, target->model, prompt, target->key, maxTokens))
 			return false;
 		retireSuggestion("Suggestion yielded to interactive stream.");
-		managedCompletion_ = std::move(completion);
+		const auto revision = managed_.revision();
+		managedCompletion_ = withNotifications(std::move(completion));
 		if (stream_.chat(
 			    target->port, target->model, prompt, std::move(progress),
 			    [this](QString text, QString error) {
@@ -647,8 +684,17 @@ public:
 				    if (cb)
 					    cb(text, error);
 			    },
-			    target->key, maxTokens)) {
+			    target->key, maxTokens,
+			    [this, revision](QJsonObject response, qint64 elapsed) {
+				    if (managed_.ready() && managed_.revision() == revision) {
+					    lastCost_ = LlamaClient::measure(response, elapsed);
+					    costRevision_ = revision;
+				    }
+			    })) {
+			lastCost_.reset();
+			costRevision_ = revision;
 			++chatRevision_;
+			notifyChanged();
 			return true;
 		}
 		managedCompletion_ = {};
@@ -689,14 +735,26 @@ public:
 		llama_.cancel();
 		stream_.cancel();
 		managedCompletion_ = {};
+		notifyChanged();
 	}
-	void cancelRetrieval() { retrieval_.cancel(); }
-	void cancelMemory() { memory_.cancel(); }
+	void cancelRetrieval()
+	{
+		retrieval_.cancel();
+		notifyChanged();
+	}
+	void cancelMemory()
+	{
+		memory_.cancel();
+		notifyChanged();
+	}
 	void shutdown()
 	{
 		if (!active_)
 			return;
 		active_ = false;
+		managed_.listeners().remove(managedListener_);
+		embedding_.listeners().remove(embeddingListener_);
+		profiles_.listeners().remove(profileListener_);
 		peer_.revoke();
 		onChanged = {};
 		onInvalidated = {};
@@ -708,6 +766,8 @@ public:
 		localIndex_.shutdown();
 		embedding_.shutdown();
 		managed_.shutdown();
+		listeners_.notify();
+		listeners_.clear();
 	}
 
 private:
@@ -752,6 +812,7 @@ private:
 				if (active_)
 					cb({}, reason);
 			});
+		notifyChanged();
 	}
 	bool startManagedChat(const QJsonArray &messages, LlamaClient::Completion cb, int maxTokens, bool background,
 			      bool jsonObject = false)
@@ -759,7 +820,7 @@ private:
 		const auto target = managed_.target();
 		if (!target || !active_ || !cb || managedCompletion_ || chatBusy() || peer_.busy())
 			return false;
-		managedCompletion_ = std::move(cb);
+		managedCompletion_ = withNotifications(std::move(cb));
 		background_ = background;
 		if (llama_.chatMessages(
 			    target->port, target->model, messages,
@@ -778,6 +839,7 @@ private:
 				    }
 			    })) {
 			++chatRevision_;
+			notifyChanged();
 			if (background)
 				pressureTimer_.start();
 			return true;
@@ -786,11 +848,34 @@ private:
 		background_ = false;
 		return false;
 	}
+	LlamaClient::Completion withNotifications(LlamaClient::Completion completion)
+	{
+		return [this, completion = std::move(completion)](QString text, QString error) mutable {
+			if (completion)
+				completion(std::move(text), std::move(error));
+			notifyChanged();
+		};
+	}
+	MemoryClient::Completion withNotifications(MemoryClient::Completion completion)
+	{
+		return [this, completion = std::move(completion)](QJsonObject result, QString error) mutable {
+			if (completion)
+				completion(std::move(result), std::move(error));
+			notifyChanged();
+		};
+	}
+	void notifyChanged()
+	{
+		if (onChanged)
+			onChanged();
+		listeners_.notify();
+	}
 	void invalidate()
 	{
 		++revision_;
 		if (onInvalidated)
 			onInvalidated();
+		listeners_.notify();
 	}
 	void poll()
 	{
@@ -830,9 +915,10 @@ private:
 					     QString::fromStdString(entry.observation.text));
 		}
 		status_ = text;
-		if (onChanged)
-			onChanged();
+		notifyChanged();
 	}
+	StateListenerSet listeners_;
+	quint64 managedListener_ = 0, embeddingListener_ = 0, profileListener_ = 0;
 	bool active_ = true;
 	Read read_;
 	std::function<QJsonObject()> visualRead_;

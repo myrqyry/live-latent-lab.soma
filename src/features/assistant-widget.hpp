@@ -223,7 +223,7 @@ public:
 			autoBody->setVisible(on);
 		});
 		auto *explanation = new QLabel(
-			"Use the selected saved workflow when entering a scene. No scene-switch actions. One armed rule per session; runs even when this dock is hidden.",
+			"Use saved workflows when entering scenes. No scene-switch actions. Up to eight session-only rules with independent cooldowns; runs even when this dock is hidden.",
 			autoBody);
 		explanation->setWordWrap(true);
 		autoLayout->addWidget(explanation);
@@ -236,6 +236,16 @@ public:
 		arm_ = new QPushButton("Review and arm selected workflow…", autoBody);
 		arm_->setObjectName("soma-automation-arm");
 		autoLayout->addWidget(arm_);
+		automationRules_ = new QComboBox(autoBody);
+		automationRules_->setObjectName("soma-automation-rules");
+		autoLayout->addWidget(automationRules_);
+		disarmRule_ = new QPushButton("Disarm selected rule", autoBody);
+		disarmRule_->setObjectName("soma-automation-disarm-rule");
+		autoLayout->addWidget(disarmRule_);
+		connect(disarmRule_, &QPushButton::clicked, this, [this] {
+			automation_.disarmRule(automationRules_->currentData().toString());
+			syncAutomation();
+		});
 		autoStatus_ = new QLabel("Not armed.", this);
 		autoStatus_->setObjectName("soma-automation-status");
 		autoStatus_->setTextFormat(Qt::PlainText);
@@ -264,6 +274,18 @@ public:
 		apply_ = new QPushButton("Confirm and apply", this);
 		apply_->setObjectName("soma-action-apply");
 		layout->addWidget(apply_);
+		undoButton_ = new QPushButton("Undo last verified action", this);
+		undoButton_->setObjectName("soma-action-undo");
+		layout->addWidget(undoButton_);
+		connect(undoButton_, &QPushButton::clicked, this, [this] {
+			if (!snapshot_ || !runtime_->active())
+				return;
+			const auto result = undo_.apply(snapshot_());
+			receipts_->appendPlainText("Undo: " + result);
+			status_->setText(result == "verified" ? "Last action undone and verified."
+										     : "Undo is no longer current; manual changes were preserved.");
+			sync();
+		});
 		auto *discard = new QPushButton("Discard proposal", this);
 		discard->setObjectName("soma-action-discard");
 		layout->addWidget(discard);
@@ -318,10 +340,14 @@ public:
 			}
 			const auto request = generation_;
 			const auto description = review_.description().section(QChar(10), 0, 0);
+			auto inverse = review_.nextInverse();
+			undo_.clear();
 			// Consume the reviewed step before mutating. Ignore UI updates if a
 			// synchronous frontend event invalidated this review.
 			apply_->setEnabled(false);
 			const auto result = review_.apply(now, switchScene_, current_);
+			if (result == "verified" && inverse && !review_.pending())
+				undo_.set(std::move(inverse), now);
 			if (request != generation_)
 				return;
 			receipts_->appendPlainText(description + ": " + result);
@@ -453,7 +479,17 @@ private:
 		autoStatus_->setText(automation_.status());
 		disarm_->setEnabled(automation_.armed());
 		disarm_->setVisible(automation_.armed());
-		arm_->setEnabled(!automation_.armed() && runtime_->active() && snapshot_ &&
+		const auto selectedRule = automationRules_->currentData().toString();
+		const QSignalBlocker ruleBlocker(automationRules_);
+		automationRules_->clear();
+		for (const auto &rule : automation_.ruleStatuses())
+			automationRules_->addItem(soma::review_label(rule.workflowName) + " → " + soma::review_label(rule.triggerName),
+							  rule.trigger);
+		const int ruleIndex = automationRules_->findData(selectedRule);
+		automationRules_->setCurrentIndex(ruleIndex < 0 ? 0 : ruleIndex);
+		disarmRule_->setEnabled(automationRules_->count() > 0);
+		disarmRule_->setVisible(automationRules_->count() > 0);
+		arm_->setEnabled(automation_.canArm() && runtime_->active() && snapshot_ &&
 				 runtime_->workflows().available() && workflowList_->currentIndex() >= 0 &&
 				 triggerScene_->currentIndex() >= 0);
 	}
@@ -495,7 +531,7 @@ private:
 		if (box.exec() != QMessageBox::Yes)
 			return;
 		if (!runtime_->active() || !runtime_->workflows().available() ||
-		    revision != runtime_->workflows().revision() || automation_.armed() || generation != generation_)
+		    revision != runtime_->workflows().revision() || !automation_.canArm() || generation != generation_)
 			return;
 		auto fresh = snapshot_();
 		// Don't silently authorize a different trigger after the modal dialog.
@@ -700,6 +736,12 @@ private:
 		propose_->setEnabled(canDraft && (!usePerception_->isChecked() || preparedValid()));
 		apply_->setText(review_.remaining() > 1 ? "Confirm next step" : "Confirm and apply");
 		apply_->setEnabled(runtime_->active() && reviewValid() && review_.pending());
+		const bool reviewHasPendingSteps = review_.pending() && review_.remaining() > 1;
+		const bool undoAvailable =
+			!reviewHasPendingSteps && snapshot_ && runtime_->active() && undo_.available(snapshot_());
+		undoButton_->setEnabled(undoAvailable);
+		undoButton_->setToolTip(undoAvailable ? "Restore the prior value with live readback verification."
+								      : "No current reversible action is available for Undo.");
 		const auto remaining = reviewValid() ? review_.remainingMs() : 0;
 		const auto contextRemaining = preparedValid() ? preparedLifetime_ - preparedAge_.elapsed() : 0;
 		countdown_->setText(
@@ -810,10 +852,11 @@ private:
 	soma::ActionReview::SwitchScene switchScene_;
 	soma::ActionReview::CurrentScene current_;
 	soma::WorkflowReview review_;
-	soma::SceneAutomation automation_;
+	soma::SceneAutomationManager automation_;
+	soma::ActionUndo undo_;
 	QElapsedTimer autoClock_;
-	QComboBox *triggerScene_;
-	QPushButton *arm_, *disarm_;
+	QComboBox *triggerScene_, *automationRules_;
+	QPushButton *arm_, *disarm_, *disarmRule_;
 	QLabel *autoStatus_;
 	QLineEdit *question_, *workflowName_;
 	QComboBox *workflowList_;
@@ -837,7 +880,7 @@ private:
 	qint64 preparedLifetime_ = 0;
 	uint64_t contextRevision_ = 0;
 	bool contextualReview_ = false;
-	QPushButton *propose_, *apply_;
+	QPushButton *propose_, *apply_, *undoButton_;
 	QLabel *status_, *skillLabel_, *countdown_;
 	uint64_t generation_ = 0, revision_ = 0, skillRevision_ = 0;
 	bool pending_ = false, reviewing_ = false;

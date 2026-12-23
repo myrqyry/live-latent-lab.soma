@@ -23,7 +23,8 @@ int main(int argc, char **argv)
 	QCoreApplication app(argc, argv);
 	soma::StreamClient client;
 	QString text, error, partial;
-	bool finished = false;
+	QJsonObject costResponse;
+	bool finished = false, receivedCost = false;
 	auto progress = [&](QString value) {
 		partial = value;
 	};
@@ -60,12 +61,21 @@ int main(int argc, char **argv)
 			body += "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"private thought\"}}]}\n\n";
 			body += "data: {\"choices\":[{\"delta\":{\"content\":\"Hello \"}}]}\n\n";
 			body += "data: {\"choices\":[{\"delta\":{\"content\":\"world\"},\"finish_reason\":\"stop\"}]}\n\n";
-			if (mode == 0)
+			if (mode == 0) {
+				body += "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":12,\"completion_tokens\":3},\"timings\":{\"predicted_per_second\":20.0}}\n\n";
 				body += "data: [DONE]\n\n";
+			}
 			if (mode == 2)
 				body = "data: not-json\n\n";
+			if (mode == 3)
+				body = "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":7,\"completion_tokens\":0},\"timings\":{\"predicted_per_second\":11.0}}\n\n"
+				       "data: [DONE]\n\n";
+			if (mode == 4)
+				body = "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":9}}\n\n"
+				       "data: not-json\n\n"
+				       "data: [DONE]\n\n";
 			socket->write(
-				"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\nContent-Length: " +
+				"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\nConnection: close\r\nContent-Length: " +
 				QByteArray::number(body.size()) + "\r\n\r\n" + body.left(35));
 			QTimer::singleShot(30, socket, [socket, body] {
 				socket->write(body.mid(35));
@@ -75,24 +85,50 @@ int main(int argc, char **argv)
 	});
 	const auto port = server.serverPort();
 	auto submit = [&] {
-		return client.chat(port, "fixture", "hello", progress, complete, "fixture", 256);
+		return client.chat(port, "fixture", "hello", progress, complete, "fixture", 256,
+				           [&](QJsonObject response, qint64) {
+					   costResponse = response;
+					   receivedCost = true;
+				   });
 	};
 	if (!submit() || submit() || !waitFor([&] { return finished; }, 3000) || !error.isEmpty() ||
-	    text != "Hello world" || partial != text || client.busy())
+	    text != "Hello world" || partial != text || client.busy() || !receivedCost ||
+	    costResponse.value("usage").toObject().value("prompt_tokens").toInt() != 12 ||
+	    costResponse.value("timings").toObject().value("predicted_per_second").toDouble() != 20.0)
 		return 2;
+	auto resetRequest = [&] {
+		finished = false;
+		receivedCost = false;
+		costResponse = {};
+		text.clear();
+		error.clear();
+		partial.clear();
+	};
 	mode = 1;
-	finished = false;
-	if (!submit() || !waitFor([&] { return finished; }, 3000) || error.isEmpty() || !text.isEmpty())
+	resetRequest();
+	if (!submit() || !waitFor([&] { return finished; }, 3000) || error.isEmpty() ||
+	    !text.isEmpty() || receivedCost)
 		return 3;
 	mode = 2;
-	finished = false;
-	if (!submit() || !waitFor([&] { return finished; }, 3000) || error.isEmpty())
+	resetRequest();
+	if (!submit() || !waitFor([&] { return finished; }, 3000) || error.isEmpty() || receivedCost)
 		return 4;
-	finished = false;
+	mode = 3;
+	resetRequest();
+	if (!submit() || !waitFor([&] { return finished; }, 3000) || error.isEmpty() ||
+	    !text.isEmpty() || !receivedCost ||
+	    costResponse.value("usage").toObject().value("prompt_tokens").toInt() != 7 ||
+	    costResponse.value("timings").toObject().value("predicted_per_second").toDouble() != 11.0)
+		return 7;
+	mode = 4;
+	resetRequest();
+	if (!submit() || !waitFor([&] { return finished; }, 3000) || error.isEmpty() || receivedCost)
+		return 8;
+	resetRequest();
 	if (!submit())
 		return 5;
 	client.cancel();
 	if (client.busy() || finished)
 		return 6;
-	puts("Streaming: fragmented SSE, thought exclusion, terminal marker, malformed stream and cancellation PASS");
+	puts("Streaming: fragmented SSE, thought exclusion, terminal marker, empty completion cost, malformed stream and cancellation PASS");
 }

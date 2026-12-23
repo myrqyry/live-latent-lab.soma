@@ -1,5 +1,6 @@
 #pragma once
 #include "llama-client.hpp"
+#include "security.hpp"
 #include <QElapsedTimer>
 #include <QUuid>
 #include <QTimer>
@@ -90,7 +91,7 @@ public:
 		resetRequest();
 		port_ = 0;
 		model_.clear();
-		key_.clear();
+		zeroize(key_);
 	}
 
 private:

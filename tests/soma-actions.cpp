@@ -552,6 +552,56 @@ int main(int argc, char **argv)
 	if (!review.prepare(R"({"op":"set_input_volume","target":"a1","value":0.5})", snapshot) ||
 	    review.apply(snapshot) != "verified" || obs_source_get_volume(source) != 0.5f)
 		SOMA_TEST_FAIL(10);
+	{
+		auto beforeUndo = soma::action_snapshot(soma::audio_targets(), {}, {});
+		soma::ActionReview action;
+		if (!action.prepare(R"({"op":"set_input_mute","target":"a1","value":false})", beforeUndo))
+			SOMA_TEST_FAIL(140);
+		auto inverse = action.inverse();
+		if (!inverse || action.apply(beforeUndo) != "verified" || obs_source_muted(source))
+			SOMA_TEST_FAIL(141);
+		auto afterUndo = soma::action_snapshot(soma::audio_targets(), {}, {});
+		soma::ActionUndo undo;
+		undo.set(std::move(inverse), afterUndo);
+		if (!undo.available(afterUndo) || undo.apply(afterUndo) != "verified" || !obs_source_muted(source))
+			SOMA_TEST_FAIL(142);
+		auto staleBefore = soma::action_snapshot(soma::audio_targets(), {}, {});
+		soma::ActionReview volume;
+		if (!volume.prepare(R"({"op":"set_input_volume","target":"a1","value":0.25})", staleBefore))
+			SOMA_TEST_FAIL(143);
+		auto staleInverse = volume.inverse();
+		if (!staleInverse || volume.apply(staleBefore) != "verified")
+			SOMA_TEST_FAIL(144);
+		undo.set(std::move(staleInverse), soma::action_snapshot(soma::audio_targets(), {}, {}));
+		obs_source_set_volume(source, 0.75f);
+		if (undo.available(soma::action_snapshot(soma::audio_targets(), {}, {})) ||
+		    undo.apply(soma::action_snapshot(soma::audio_targets(), {}, {})) != "unavailable" ||
+		    obs_source_get_volume(source) != 0.75f)
+			SOMA_TEST_FAIL(145);
+	}
+	{
+		const auto priorMuted = obs_source_muted(source);
+		const auto priorVolume = obs_source_get_volume(source);
+		obs_source_set_muted(source, false);
+		obs_source_set_volume(source, 1.0f);
+		auto multiSnapshot = soma::action_snapshot(soma::audio_targets(), {}, {});
+		multiSnapshot.collection = "multi-undo";
+		soma::WorkflowReview multi;
+		if (!multi.prepare(
+				R"([{"op":"set_input_mute","target":"a1","value":true},{"op":"set_input_volume","target":"a1","value":0.25}])",
+				multiSnapshot, true) ||
+		    multi.remaining() != 2 || multi.nextInverse())
+			SOMA_TEST_FAIL(251);
+		if (multi.apply(multiSnapshot) != "verified" || multi.remaining() != 1 || !multi.pending())
+			SOMA_TEST_FAIL(252);
+		if (!multi.nextInverse())
+			SOMA_TEST_FAIL(253);
+		if (multi.apply(soma::action_snapshot(soma::audio_targets(), {}, {})) != "verified" ||
+		    multi.pending() || multi.nextInverse())
+			SOMA_TEST_FAIL(254);
+		obs_source_set_muted(source, priorMuted);
+		obs_source_set_volume(source, priorVolume);
+	}
 	// Saved recipes bind identity, not ephemeral catalog positions.
 	QTemporaryDir work;
 	soma::SavedWorkflows library(work.filePath("workflows.json"));
@@ -665,6 +715,37 @@ int main(int argc, char **argv)
 	automation.disarm("test");
 	if (automation.run(ticket, read, 8, 6003, log) || obs_source_get_volume(source) != 0.5f)
 		SOMA_TEST_FAIL(133);
+	{
+		auto second = cue;
+		second.name = "Second cue";
+		auto step = second.steps.first().toObject();
+		step["value"] = 0.5;
+		second.steps = QJsonArray{step};
+		soma::SceneAutomationManager manager;
+		auto managerState = original;
+		auto managerRead = [&] {
+			managerState.audio = soma::audio_targets();
+			return managerState;
+		};
+		if (!manager.arm(cue, "scene2", managerRead(), 21) ||
+		    !manager.arm(second, "scene1", managerRead(), 21) ||
+		    manager.arm(cue, "scene2", managerRead(), 21) || manager.ruleCount() != 2)
+			SOMA_TEST_FAIL(146);
+		managerState.program = "scene2";
+		auto managerTicket = manager.observe(managerRead(), 21, 100);
+		if (!managerTicket || !manager.run(managerTicket, managerRead, 21, 101, log) ||
+		    obs_source_get_volume(source) != 0.25f)
+			SOMA_TEST_FAIL(147);
+		managerState.program = "scene1";
+		managerTicket = manager.observe(managerRead(), 21, 102);
+		if (!managerTicket || !manager.run(managerTicket, managerRead, 21, 103, log) ||
+		    obs_source_get_volume(source) != 0.5f || manager.ruleCount() != 2)
+			SOMA_TEST_FAIL(148);
+		manager.disarmRule("scene2");
+		if (manager.ruleCount() != 1)
+			SOMA_TEST_FAIL(149);
+		manager.disarm("test");
+	}
 	auto bad = recipe;
 	auto changed = bad[0].toObject();
 	changed["op"] = "stop_stream";
@@ -811,6 +892,23 @@ int main(int argc, char **argv)
 	if (desired.value("crop") != QJsonArray{12, 24, 36, 48} || desired.value("alignment") != 5 ||
 	    desired.value("scale_x") != 1)
 		SOMA_TEST_FAIL(105);
+	auto inverseLayout = layout;
+	inverseLayout.items[0].transform["canvas_width"] = 1920;
+	inverseLayout.items[0].transform["canvas_height"] = 1080;
+	inverseLayout.items[0].transform["crop_to_bounds"] = false;
+	inverseLayout.items[0].transform["bounds_type"] = 0;
+	soma::ActionReview transformUndo;
+	if (!transformUndo.prepare(cropAction(R"({"x":400,"y":300})"), inverseLayout))
+		SOMA_TEST_FAIL(109);
+	const auto transformInverse = transformUndo.inverse();
+	const auto inverseValue =
+		transformInverse ? transformInverse->recipe().value("value").toObject() : QJsonObject{};
+	if (!transformInverse || inverseValue.size() != 2 ||
+	    inverseValue.value("x") != inverseLayout.items[0].transform.value("x") ||
+	    inverseValue.value("y") != inverseLayout.items[0].transform.value("y") ||
+	    inverseValue.contains("canvas_width") || inverseValue.contains("crop_to_bounds") ||
+	    inverseValue.contains("source_width") || inverseValue.contains("bounds_type"))
+		SOMA_TEST_FAIL(109);
 	auto nativeMove = soma::decode_action_calls(
 		mutate("set_scene_item_transform", R"({"target":"i1","value":{"x":10,"y":20}})"), tools, false);
 	if (nativeMove.isEmpty() || !review.prepare(nativeMove, layout))

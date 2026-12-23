@@ -1,4 +1,5 @@
 #pragma once
+#include "state-listeners.hpp"
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -142,6 +143,7 @@ inline std::optional<McpSelection> mcp_selection_result(const QString &text, con
 }
 class McpClient final : public QObject {
 public:
+	Q_DISABLE_COPY_MOVE(McpClient);
 	McpClient()
 	{
 		network_.setProxy(QNetworkProxy::NoProxy);
@@ -156,6 +158,7 @@ public:
 	QString readableResult() const { return readable_; }
 	QJsonArray tools() const { return tools_; }
 	uint64_t revision() const { return revision_; }
+	StateListenerSet &listeners() { return listeners_; }
 	bool connectTo(const QString &raw)
 	{
 		if (busy_ || ready_)
@@ -163,6 +166,7 @@ public:
 		auto u = mcp_endpoint(raw);
 		if (u.isEmpty()) {
 			status_ = "Use an explicit loopback HTTP endpoint and port.";
+			listeners_.notify();
 			return false;
 		}
 		endpoint_ = u;
@@ -172,7 +176,7 @@ public:
 		result_.clear();
 		readable_.clear();
 		busy_ = true;
-		++revision_;
+		changed();
 		status_ = "Initializing MCP…";
 		post("initialize",
 		     {{"protocolVersion", "2025-11-25"},
@@ -192,7 +196,7 @@ public:
 						     tools_ = rows;
 						     ready_ = true;
 						     busy_ = false;
-						     ++revision_;
+						     changed();
 						     status_ = "Connected; tools discovered.";
 					     });
 				     },
@@ -208,11 +212,11 @@ public:
 		result_.clear();
 		readable_.clear();
 		status_ = "Refreshing tools…";
-		++revision_;
+		changed();
 		list([this](QJsonArray rows) {
 			tools_ = rows;
 			busy_ = false;
-			++revision_;
+			changed();
 			status_ = "Tools refreshed.";
 		});
 		return true;
@@ -226,10 +230,10 @@ public:
 		result_.clear();
 		readable_.clear();
 		status_ = "Rechecking reviewed tool…";
-		++revision_;
+		changed();
 		list([this, reviewed, args](QJsonArray rows) {
 			tools_ = rows;
-			++revision_;
+			changed();
 			if (!rows.contains(reviewed)) {
 				busy_ = false;
 				status_ = "Tool definition changed; review again. Nothing called.";
@@ -254,6 +258,7 @@ public:
 				     status_ = r.value("isError").toBool() ? "Server reported tool error."
 									   : "Server returned tool result.";
 				     calling_ = busy_ = false;
+				     changed();
 			     });
 		});
 		return true;
@@ -266,7 +271,7 @@ public:
 		tools_ = {};
 		result_.clear();
 		readable_.clear();
-		++revision_;
+		changed();
 		// Best-effort explicit session termination, not a cancellation guarantee.
 		if (!session_.isEmpty() && !endpoint_.isEmpty()) {
 			auto req = request();
@@ -301,6 +306,17 @@ private:
 			req.setRawHeader("MCP-Protocol-Version", version_);
 		return req;
 	}
+	void changed()
+	{
+		++revision_;
+		if (notificationPending_)
+			return;
+		notificationPending_ = true;
+		QTimer::singleShot(0, this, [this] {
+			notificationPending_ = false;
+			listeners_.notify();
+		});
+	}
 	void clearReply()
 	{
 		deadline_.stop();
@@ -322,7 +338,7 @@ private:
 		tools_ = {};
 		result_.clear();
 		readable_.clear();
-		++revision_;
+		changed();
 		status_ = reason + (uncertain ? " Tool outcome unconfirmed; no retry." : "");
 	}
 	void post(QString method, QJsonObject params, Done done, bool notification = false)
@@ -499,6 +515,8 @@ private:
 	QString status_ = "Disconnected.", result_, readable_;
 	int id_ = 0;
 	uint64_t revision_ = 0;
+	StateListenerSet listeners_;
+	bool notificationPending_ = false;
 	bool ready_ = false, busy_ = false, calling_ = false;
 };
 } // namespace soma

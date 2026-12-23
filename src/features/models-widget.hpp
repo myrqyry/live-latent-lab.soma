@@ -13,6 +13,7 @@
 #include <QLocale>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QPointer>
 #include <QSpinBox>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -383,25 +384,6 @@ public:
 							  draftMax->value(),
 							  selfSpec->isChecked()};
 		};
-		connect(importCost, &QPushButton::clicked, this, [=] {
-			const auto path = QFileDialog::getOpenFileName(this, "Import measured model receipt", {},
-								       "JSON (*.json)");
-			if (path.isEmpty())
-				return;
-			const auto error = runtime_->importCostProfile(path, config());
-			profileStatus->setText(
-				error.isEmpty()
-					? QString("%1 GPU calibration(s) retained.").arg(runtime_->costProfileCount()) +
-						  " Matching starts check measured memory plus 1024 MiB broadcast headroom."
-					: error);
-		});
-		connect(clearCost, &QPushButton::clicked, this, [=] {
-			if (QMessageBox::question(this, "Clear all GPU calibrations?",
-						  "Remove every saved measured GPU receipt?") == QMessageBox::Yes)
-				profileStatus->setText(runtime_->clearCostProfile()
-							       ? "GPU calibration library cleared."
-							       : "Could not clear GPU calibration library.");
-		});
 		// Each role has independent unsaved settings. Never silently reuse
 		// generation weights or GPU layers when switching to embeddings.
 		struct RoleDrafts {
@@ -575,11 +557,35 @@ public:
 			alternative->setEnabled(runtime_->active() && !running && !embedding &&
 						runtime_->hasCostProfile());
 			stop->setEnabled(running);
+			const auto diagnostic = runtime_->managed().lastErrorSummary();
 			status->setText("Generation: " + runtime_->managed().status() + "\n" +
-					runtime_->managed().mediaStatus() + "\n" + runtime_->managedCostStatus());
+					runtime_->managed().mediaStatus() + "\n" + runtime_->managedCostStatus() +
+					(diagnostic.isEmpty() ? QString{} : "\nStartup diagnostic: " + diagnostic));
 			embeddingStatus->setText("Embeddings: " + runtime_->embeddingModel().status() + "\n" +
 						 runtime_->embeddingModel().mediaStatus());
 		};
+		connect(importCost, &QPushButton::clicked, this, [=] {
+			const auto path = QFileDialog::getOpenFileName(this, "Import measured model receipt", {},
+							       "JSON (*.json)");
+			if (path.isEmpty())
+				return;
+			const auto error = runtime_->importCostProfile(path, config());
+			profileStatus->setText(
+				error.isEmpty()
+					? QString("%1 GPU calibration(s) retained.").arg(runtime_->costProfileCount()) +
+						  " Matching starts check measured memory plus 1024 MiB broadcast headroom."
+					: error);
+			sync();
+		});
+		connect(clearCost, &QPushButton::clicked, this, [=] {
+			if (QMessageBox::question(this, "Clear all GPU calibrations?",
+						  "Remove every saved measured GPU receipt?") == QMessageBox::Yes) {
+				profileStatus->setText(runtime_->clearCostProfile()
+							       ? "GPU calibration library cleared."
+							       : "Could not clear GPU calibration library.");
+				sync();
+			}
+		});
 		connect(role, &QComboBox::currentIndexChanged, this, [=] { sync(); });
 		connect(binary, &QLineEdit::textChanged, this, [=] { sync(); });
 		connect(model, &QLineEdit::textChanged, this, [=] { sync(); });
@@ -598,12 +604,30 @@ public:
 				runtime_->stopManaged();
 			sync();
 		});
-		auto *timer = new QTimer(this);
-		connect(timer, &QTimer::timeout, this, sync);
-		timer->start(250);
+		QPointer<SomaModelsWidget> guard(this);
+		managedListener_ = runtime_->managed().listeners().add([guard, sync] {
+			if (guard)
+				sync();
+		});
+		embeddingListener_ = runtime_->embeddingModel().listeners().add([guard, sync] {
+			if (guard)
+				sync();
+		});
+		profileListener_ = runtime_->profiles().listeners().add([guard, sync] {
+			if (guard)
+				sync();
+		});
 		sync();
+	}
+
+	~SomaModelsWidget() override
+	{
+		runtime_->managed().listeners().remove(managedListener_);
+		runtime_->embeddingModel().listeners().remove(embeddingListener_);
+		runtime_->profiles().listeners().remove(profileListener_);
 	}
 
 private:
 	std::shared_ptr<soma::Synapse> runtime_;
+	quint64 managedListener_ = 0, embeddingListener_ = 0, profileListener_ = 0;
 };

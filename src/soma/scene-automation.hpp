@@ -47,6 +47,9 @@ public:
 			      : status_;
 	}
 	uint64_t revision() const { return revision_; }
+	QString trigger() const { return trigger_; }
+	QString triggerName() const { return triggerName_; }
+	QString workflowName() const { return recipe_.name; }
 	void disarm(QString reason)
 	{
 		++epoch_;
@@ -163,5 +166,140 @@ private:
 	uint64_t revision_ = 0, epoch_ = 0, pending_ = 0;
 	qint64 lastRun_ = -1;
 	bool armed_ = false, running_ = false;
+};
+// Session-only collection of independent scene-entry rules. Each rule keeps
+// its own cooldown and ticket; no rule state is persisted.
+class SceneAutomationManager {
+public:
+	using Read = SceneAutomation::Read;
+	using Receipt = SceneAutomation::Receipt;
+	struct RuleStatus {
+		QString trigger, triggerName, workflowName, status;
+		bool armed = false;
+	};
+	static constexpr qsizetype maxRules = 8;
+	bool arm(const SavedWorkflow &recipe, const QString &trigger, const ActionSnapshot &now, uint64_t revision)
+	{
+		prune();
+		if (rules_.size() >= maxRules)
+			return reject(QStringLiteral("A session can hold at most eight automation rules."));
+		if (!rules_.isEmpty() && revision_ != revision)
+			return reject(QStringLiteral("Disarm existing rules before changing the workflow library."));
+		for (const auto &rule : rules_)
+			if (rule.trigger == trigger)
+				return reject(QStringLiteral("This trigger scene already has an automation rule."));
+		SceneAutomation candidate;
+		if (!candidate.arm(recipe, trigger, now, revision)) {
+			status_ = candidate.status();
+			return false;
+		}
+		if (rules_.isEmpty())
+			revision_ = revision;
+		rules_.append(Rule{trigger, std::move(candidate)});
+		status_.clear();
+		return true;
+	}
+	bool armed() const { return !rules_.empty(); }
+	qsizetype ruleCount() const { return rules_.size(); }
+	bool canArm() const { return rules_.size() < maxRules; }
+	uint64_t revision() const { return revision_; }
+	bool pending(uint64_t ticket) const
+	{
+		for (const auto &rule : rules_)
+			if (rule.automation.pending(ticket))
+				return true;
+		return false;
+	}
+	QString status() const
+	{
+		if (rules_.isEmpty())
+			return status_.isEmpty() ? QStringLiteral("Not armed.") : status_;
+		QStringList lines;
+		for (const auto &rule : rules_)
+			lines.append(rule.automation.status());
+		if (!status_.isEmpty())
+			lines.append(status_);
+		return lines.join(QChar(10));
+	}
+	void disarm(QString reason)
+	{
+		rules_.clear();
+		revision_ = 0;
+		status_ = std::move(reason);
+	}
+	void disarmRule(const QString &trigger)
+	{
+		rules_.erase(std::remove_if(rules_.begin(), rules_.end(),
+				    [&](const Rule &rule) { return rule.trigger == trigger; }),
+			     rules_.end());
+		if (rules_.isEmpty())
+			revision_ = 0;
+		status_ = QStringLiteral("Rule disarmed.");
+	}
+	QVector<RuleStatus> ruleStatuses()
+	{
+		prune();
+		QVector<RuleStatus> result;
+		for (const auto &rule : rules_)
+			result.append({rule.trigger, rule.automation.triggerName(), rule.automation.workflowName(),
+				       rule.automation.status(), rule.automation.armed()});
+		return result;
+	}
+	uint64_t observe(const ActionSnapshot &now, uint64_t revision, qint64 elapsed)
+	{
+		if (rules_.empty())
+			return 0;
+		if (revision != revision_) {
+			disarm(QStringLiteral("Disarmed: workflow library changed."));
+			return 0;
+		}
+		uint64_t ticket = 0;
+		for (auto &rule : rules_) {
+			const auto candidate = rule.automation.observe(now, revision, elapsed);
+			if (candidate && !ticket)
+				ticket = candidate;
+		}
+		prune();
+		return ticket;
+	}
+	bool run(uint64_t ticket, const Read &read, uint64_t revision, qint64 elapsed, const Receipt &receipt)
+	{
+		for (auto &rule : rules_)
+			if (rule.automation.pending(ticket)) {
+				const bool result = rule.automation.run(ticket, read, revision, elapsed, receipt);
+				prune();
+				return result;
+			}
+		return false;
+	}
+
+private:
+	struct Rule {
+		QString trigger;
+		SceneAutomation automation;
+	};
+	bool reject(QString reason)
+	{
+		status_ = std::move(reason);
+		return false;
+	}
+	void prune()
+	{
+		QString inactiveStatus;
+		rules_.erase(std::remove_if(rules_.begin(), rules_.end(), [&](const Rule &rule) {
+				if (rule.automation.armed())
+					return false;
+				inactiveStatus = rule.automation.status();
+				return true;
+		}), rules_.end());
+		if (rules_.isEmpty()) {
+			revision_ = 0;
+			if (!inactiveStatus.isEmpty())
+				status_ = inactiveStatus;
+		}
+	}
+	QVector<Rule> rules_;
+	uint64_t revision_ = 0;
+	QString status_ = QStringLiteral("Not armed.");
 };
 } // namespace soma

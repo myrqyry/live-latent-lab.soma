@@ -130,6 +130,8 @@ private:
 	{
 		if (!exists())
 			return true;
+		if (QFileInfo(path_).isSymLink())
+			return false;
 		QFile f(path_);
 		if (!f.open(QIODevice::ReadOnly) || f.size() > maxBytes)
 			return false;
@@ -165,7 +167,9 @@ private:
 		const auto bytes = QJsonDocument(QJsonObject{{"library_version", 1}, {"profiles", rows}})
 					   .toJson(QJsonDocument::Compact);
 		QSaveFile file(path_);
-		if (bytes.size() > maxBytes || !file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() ||
+		if (bytes.size() > maxBytes || !file.open(QIODevice::WriteOnly) ||
+		    !file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner) ||
+		    file.write(bytes) != bytes.size() ||
 		    !file.commit())
 			return "Could not save calibration library.";
 		return {};

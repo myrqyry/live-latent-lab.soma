@@ -119,6 +119,19 @@ public:
 		clear->setAccessibleName("New conversation");
 		clear->setObjectName("soma-copilot-clear");
 		header->addWidget(clear);
+		undoButton_ = new QToolButton(this);
+		undoButton_->setText("Undo");
+		undoButton_->setObjectName("soma-copilot-undo");
+		undoButton_->setToolTip("Restore the prior value of the last verified reversible action");
+		header->addWidget(undoButton_);
+		connect(undoButton_, &QToolButton::clicked, this, [this] {
+			if (!snapshot_ || !runtime_->active())
+				return;
+			const auto result = undo_.apply(snapshot_());
+			bubble("Soma", result == "verified" ? "Last action undone and verified."
+										: "Undo is no longer current; manual changes were preserved.");
+			sync();
+		});
 		layout->addLayout(header);
 		auto *panel = new QWidget(this);
 		auto *options = new QVBoxLayout(panel);
@@ -746,6 +759,11 @@ private:
 			confirm_->setEnabled(
 				(confirm_->objectName() == "soma-copilot-save-montage" || review_.pending()) &&
 				runtime_->active() && stamp_ == provider_->stamp());
+		const bool reviewHasPendingSteps = review_.pending() && review_.remaining() > 1;
+		const bool undoAvailable =
+			!reviewHasPendingSteps && snapshot_ && runtime_->active() && undo_.available(snapshot_());
+		undoButton_->setVisible(undoAvailable);
+		undoButton_->setEnabled(undoAvailable);
 	}
 	void closeCard(const QString &result)
 	{
@@ -826,7 +844,11 @@ private:
 				sync();
 				return;
 			}
+			auto inverse = review_.nextInverse();
+			undo_.clear();
 			const auto result = review_.apply(now, change_, current_);
+			if (result == "verified" && inverse && !review_.pending())
+				undo_.set(std::move(inverse), now);
 			if (result != "verified" || !review_.pending())
 				closeCard(result == "verified" ? "Applied · verified" : result);
 			else {
@@ -1175,6 +1197,7 @@ private:
 	QVBoxLayout *messages_;
 	QPlainTextEdit *composer_;
 	QPushButton *send_;
+	QToolButton *undoButton_ = nullptr;
 	QCheckBox *tools_;
 	QWidget *attachment_;
 	QLabel *thumb_, *attachmentLabel_;
@@ -1198,6 +1221,7 @@ private:
 	QPointer<QPushButton> confirm_, dismiss_;
 	QJsonArray history_;
 	soma::WorkflowReview review_;
+	soma::ActionUndo undo_;
 	QString collection_;
 	uint64_t epoch_ = 0, ownRevision_ = 0;
 	bool pending_ = false;

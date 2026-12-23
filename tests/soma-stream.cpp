@@ -122,6 +122,22 @@ int main(int argc, char **argv)
 	resetRequest();
 	if (!submit() || !waitFor([&] { return finished; }, 3000) || error.isEmpty() || receivedCost)
 		return 8;
+	// External receipt callbacks may synchronously cancel and start a different
+	// request. Finishing the old stream must never clear the replacement reply.
+	mode = 0;
+	resetRequest();
+	bool receiptCalled = false, replacementAccepted = false, oldCompleted = false;
+	if (!client.chat(
+		    port, "fixture", "hello", progress, [&](QString, QString) { oldCompleted = true; }, "fixture", 256,
+		    [&](QJsonObject, qint64) {
+			    receiptCalled = true;
+			    client.cancel();
+			    replacementAccepted = submit();
+		    }) ||
+	    !waitFor([&] { return receiptCalled; }, 3000) || !replacementAccepted ||
+	    !waitFor([&] { return finished; }, 3000) || oldCompleted || !error.isEmpty() || text != "Hello world" ||
+	    client.busy())
+		return 9;
 	resetRequest();
 	if (!submit())
 		return 5;

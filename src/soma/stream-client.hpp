@@ -9,6 +9,7 @@
 #include <QPointer>
 #include <QStringDecoder>
 #include <QTimer>
+#include <cstdint>
 #include <functional>
 #include <utility>
 
@@ -25,6 +26,7 @@ public:
 	bool busy() const { return !reply_.isNull(); }
 	void cancel()
 	{
+		++epoch_;
 		if (auto *reply = reply_.data()) {
 			reply_.clear();
 			reply->disconnect(this);
@@ -46,6 +48,7 @@ public:
 		if (busy() || !completion || !validRequest(port, model, prompt, key, maxTokens))
 			return false;
 		reset();
+		const auto epoch = ++epoch_;
 		age_.start();
 		QNetworkRequest request(QUrl(QStringLiteral("http://127.0.0.1:%1/v1/chat/completions").arg(port)));
 		request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
@@ -66,7 +69,9 @@ public:
 		timer->setSingleShot(true);
 		connect(timer, &QTimer::timeout, reply, [reply] { reply->abort(); });
 		timer->start(90000);
-		connect(reply, &QNetworkReply::readyRead, this, [this, reply, progress] {
+		connect(reply, &QNetworkReply::readyRead, this, [this, reply, progress, epoch] {
+			if (epoch != epoch_ || reply_ != reply)
+				return;
 			if (!consume(reply)) {
 				reply->abort();
 				return;
@@ -77,8 +82,9 @@ public:
 			}
 		});
 		connect(reply, &QNetworkReply::finished, this,
-			[this, reply, progress, completion = std::move(completion), receipt = std::move(receipt)] {
-				if (reply_ != reply)
+			[this, reply, progress, epoch, completion = std::move(completion),
+			 receipt = std::move(receipt)] {
+				if (epoch != epoch_ || reply_ != reply)
 					return;
 				const bool parsed = consume(reply);
 				const bool terminated = parsed && !failed_ && done_ &&
@@ -92,14 +98,23 @@ public:
 									    QNetworkRequest::HttpStatusCodeAttribute)
 								       .toInt());
 				const bool publish = success && progress && published_ != text_;
-				if (receipt && terminated)
-					receipt(costResponse_, age_.elapsed());
+				const auto cost = costResponse_;
+				const auto elapsed = age_.elapsed();
 				reply_.clear();
 				reply->deleteLater();
 				reset();
+				// External callbacks can reenter cancel/chat or destroy this
+				// client. Retire the old state before calling out and fence
+				// every remaining callback against that request's epoch.
+				const QPointer<StreamClient> guard(this);
+				if (receipt && terminated)
+					receipt(cost, elapsed);
+				if (!guard || guard->epoch_ != epoch)
+					return;
 				if (publish)
 					progress(result);
-				completion(result, failure);
+				if (guard && guard->epoch_ == epoch)
+					completion(result, failure);
 			});
 		return true;
 	}
@@ -216,6 +231,7 @@ private:
 	QByteArray buffer_, event_;
 	QJsonObject costResponse_;
 	QElapsedTimer age_;
+	uint64_t epoch_ = 0;
 	qsizetype readOffset_ = 0;
 	QString text_, published_;
 	qsizetype received_ = 0;

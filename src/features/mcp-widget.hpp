@@ -175,22 +175,25 @@ public:
 			if (draft_->isEnabled())
 				draft_->click();
 		});
-		auto *t = new QTimer(this);
-		connect(t, &QTimer::timeout, this, [this] {
-			if (!runtime_->active() && (client_.ready() || client_.busy()))
-				reset();
-			else if (isVisible() || client_.busy() || revision_ != client_.revision() ||
-				 lastClientStatus_ != client_.status())
-				sync();
-		});
+
 		provider_->onChanged = [this] {
 			retireDraft();
 			clearModelDraft();
 			sync();
 		};
-		t->start(200);
+		QPointer<SomaMcpWidget> guard(this);
+		clientListener_ = client_.listeners().add([guard] {
+			if (!guard)
+				return;
+			if (!guard->runtime_->active() && (guard->client_.ready() || guard->client_.busy()))
+				guard->reset();
+			else
+			guard->sync();
+		});
 		sync();
 	}
+
+	~SomaMcpWidget() override { client_.listeners().remove(clientListener_); }
 	void setExternalTarget(SomaForegroundProvider::Target target)
 	{
 		provider_->setExternalTarget(std::move(target));
@@ -472,6 +475,7 @@ private:
 	QPushButton *connect_, *disconnect_, *refresh_, *draft_, *selectDraft_, *call_;
 	QLabel *status_, *description_;
 	uint64_t epoch_ = 0, revision_ = 0;
+	quint64 clientListener_ = 0;
 	SomaForegroundProvider *provider_;
 	SomaForegroundProvider::Stamp modelRevision_{};
 	QString draftStatus_, lastClientStatus_, connectingEndpoint_;

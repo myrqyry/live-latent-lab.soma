@@ -1,5 +1,7 @@
 #pragma once
 #include "managed-model.hpp"
+#include "atomic-json-store.hpp"
+#include "state-listeners.hpp"
 #include <QDir>
 #include <QDirIterator>
 #include <QSaveFile>
@@ -103,6 +105,7 @@ public:
 		return QDir().mkpath(path) ? path : QString{};
 	}
 	const QVector<Row> &rows() const { return rows_; }
+	StateListenerSet &listeners() { return listeners_; }
 	QString error() const { return error_; }
 	bool available() const { return !file_.isEmpty() && loaded_; }
 	QString lastUsed(bool embedding) const { return available() ? last_[embedding ? 1 : 0] : QString{}; }
@@ -118,23 +121,27 @@ public:
 	}
 	bool load()
 	{
+		StateListenerNotification notification(listeners_);
 		loaded_ = false;
 		if (file_.isEmpty())
 			return fail("Profile storage unavailable.");
-		QFile file(file_);
-		if (!file.exists()) {
+		auto stored = AtomicJsonStore::read(file_, 262144);
+		if (stored.error == AtomicJsonError::Symlink)
+			return fail("Profile storage symlink refused.");
+		if (stored.error != AtomicJsonError::None)
+			return fail(stored.error == AtomicJsonError::TooLarge ? QStringLiteral("Profile file exceeds limit.")
+													  : QStringLiteral("Cannot read bounded profile file."));
+		existed_ = stored.existed;
+		if (!existed_) {
 			rows_.clear();
 			last_ = {};
 			snapshot_.clear();
-			existed_ = false;
 			loaded_ = true;
 			error_.clear();
 			return true;
 		}
-		if (!file.open(QIODevice::ReadOnly) || file.size() > 262144)
-			return fail("Cannot read bounded profile file.");
 		QJsonParseError parse;
-		const auto bytes = file.read(262145);
+		const auto bytes = stored.bytes;
 		if (bytes.size() > 262144)
 			return fail("Profile file exceeds limit.");
 		auto doc = QJsonDocument::fromJson(bytes, &parse);
@@ -238,6 +245,7 @@ private:
 	}
 	bool write(const QVector<Row> &next, std::array<QString, 2> last)
 	{
+		StateListenerNotification notification(listeners_);
 		for (int i = 0; i < 2; ++i)
 			if (!hasRole(next, last[i], i == 1))
 				last[i].clear();
@@ -271,20 +279,16 @@ private:
 			error_.clear();
 			return true;
 		}
-		if (!QDir().mkpath(QFileInfo(file_).absolutePath()))
-			return fail("Cannot create bounded profile file.");
-		QLockFile lock(file_ + ".lock");
-		if (!lock.tryLock(0))
+		const auto result = AtomicJsonStore::write(file_, data, snapshot_, existed_, 262144);
+		if (result == AtomicJsonError::Busy)
 			return fail("Profile file is busy.");
-		QFile current(file_);
-		if (current.exists() != existed_ ||
-		    (existed_ && (!current.open(QIODevice::ReadOnly) || current.read(262145) != snapshot_))) {
+		if (result == AtomicJsonError::Changed) {
 			loaded_ = false;
 			return fail("Profiles changed on disk; reload before saving. File preserved.");
 		}
-		current.close();
-		QSaveFile file(file_);
-		if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size() || !file.commit())
+		if (result == AtomicJsonError::CreateFailed)
+			return fail("Cannot create bounded profile file.");
+		if (result != AtomicJsonError::None)
 			return fail("Cannot save profiles atomically.");
 		rows_ = next;
 		last_ = last;
@@ -299,5 +303,6 @@ private:
 	std::array<QString, 2> last_;
 	QByteArray snapshot_;
 	bool loaded_ = false, existed_ = false;
+	StateListenerSet listeners_;
 };
 } // namespace soma

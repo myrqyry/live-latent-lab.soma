@@ -21,6 +21,7 @@ namespace soma {
 // in the OBS process. Restrict inputs to compatible OBS-style files.
 class HighlightMontage final : public QObject {
 public:
+	Q_DISABLE_COPY_MOVE(HighlightMontage);
 	explicit HighlightMontage(QObject *parent = nullptr) : QObject(parent)
 	{
 		deadline.setSingleShot(true);

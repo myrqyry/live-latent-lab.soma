@@ -7,6 +7,7 @@
 #include <QNetworkProxy>
 #include <QNetworkReply>
 #include <QPointer>
+#include <QStringDecoder>
 #include <QTimer>
 #include <functional>
 #include <utility>
@@ -18,6 +19,7 @@ class StreamClient final : public QObject {
 public:
 	using Progress = std::function<void(QString)>;
 	using Completion = std::function<void(QString, QString)>;
+	using CostReceipt = std::function<void(QJsonObject, qint64)>;
 	StreamClient() { network_.setProxy(QNetworkProxy::NoProxy); }
 	~StreamClient() override { cancel(); }
 	bool busy() const { return !reply_.isNull(); }
@@ -39,11 +41,12 @@ public:
 		       !key.contains(QChar(13)) && !key.contains(QChar(10));
 	}
 	bool chat(quint16 port, const QString &model, const QString &prompt, Progress progress, Completion completion,
-		  const QString &key, int maxTokens)
+		  const QString &key, int maxTokens, CostReceipt receipt = {})
 	{
 		if (busy() || !completion || !validRequest(port, model, prompt, key, maxTokens))
 			return false;
 		reset();
+		age_.start();
 		QNetworkRequest request(QUrl(QStringLiteral("http://127.0.0.1:%1/v1/chat/completions").arg(port)));
 		request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
 		request.setRawHeader("Accept", "text/event-stream");
@@ -54,7 +57,8 @@ public:
 		QJsonObject body{{"model", model},
 				 {"messages", QJsonArray{QJsonObject{{"role", "user"}, {"content", prompt}}}},
 				 {"max_tokens", maxTokens},
-				 {"stream", true}};
+				 {"stream", true},
+				 {"stream_options", QJsonObject{{"include_usage", true}}}};
 		auto *reply = network_.post(request, QJsonDocument(body).toJson(QJsonDocument::Compact));
 		reply_ = reply;
 		reply->setReadBufferSize(65536);
@@ -73,7 +77,7 @@ public:
 			}
 		});
 		connect(reply, &QNetworkReply::finished, this,
-			[this, reply, progress, completion = std::move(completion)] {
+			[this, reply, progress, completion = std::move(completion), receipt = std::move(receipt)] {
 				if (reply_ != reply)
 					return;
 				const bool parsed = consume(reply);
@@ -84,9 +88,11 @@ public:
 					success ? QString{}
 						: QStringLiteral("Incomplete or invalid local stream (HTTP %1)")
 							  .arg(reply->attribute(
-									    QNetworkRequest::HttpStatusCodeAttribute)
+									QNetworkRequest::HttpStatusCodeAttribute)
 								       .toInt());
 				const bool publish = success && progress && published_ != text_;
+				if (receipt && success)
+					receipt(costResponse_, age_.elapsed());
 				reply_.clear();
 				reply->deleteLater();
 				reset();
@@ -102,10 +108,9 @@ private:
 	{
 		if (failed_)
 			return false;
+		const auto contentType = reply->header(QNetworkRequest::ContentTypeHeader).toString();
 		if (reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() != 200 ||
-		    !reply->header(QNetworkRequest::ContentTypeHeader)
-			     .toString()
-			     .startsWith("text/event-stream", Qt::CaseInsensitive) ||
+		    contentType.section(';', 0, 0).trimmed().compare("text/event-stream", Qt::CaseInsensitive) != 0 ||
 		    reply->bytesAvailable() > 1048576 - received_) {
 			failed_ = true;
 			return false;
@@ -113,13 +118,12 @@ private:
 		auto bytes = reply->readAll();
 		received_ += bytes.size();
 		buffer_ += bytes;
-		qsizetype start = 0;
 		while (true) {
-			const auto end = buffer_.indexOf('\n', start);
+			const auto end = buffer_.indexOf('\n', readOffset_);
 			if (end < 0)
 				break;
-			auto line = buffer_.mid(start, end - start);
-			start = end + 1;
+			auto line = buffer_.mid(readOffset_, end - readOffset_);
+			readOffset_ = end + 1;
 			if (line.endsWith('\r'))
 				line.chop(1);
 			if (line.size() > 65536 || !parseLine(line)) {
@@ -127,8 +131,11 @@ private:
 				return false;
 			}
 		}
-		buffer_.remove(0, start);
-		if (buffer_.size() > 65536) {
+		if (readOffset_ == buffer_.size() || readOffset_ > 65536) {
+			buffer_.remove(0, readOffset_);
+			readOffset_ = 0;
+		}
+		if (buffer_.size() - readOffset_ > 65536) {
 			failed_ = true;
 			return false;
 		}
@@ -137,7 +144,7 @@ private:
 	bool parseLine(const QByteArray &line)
 	{
 		if (!line.isEmpty() && !line.startsWith("data:"))
-			return true; // SSE comments and metadata
+			return true;
 		if (line.startsWith("data:")) {
 			if (done_)
 				return false;
@@ -152,18 +159,29 @@ private:
 		if (event_.isEmpty())
 			return true;
 		const auto payload = std::exchange(event_, QByteArray{});
+		QStringDecoder decoder(QStringDecoder::Utf8);
+		decoder(payload);
+		if (decoder.hasError())
+			return false;
 		if (payload == "[DONE]") {
 			done_ = true;
 			return true;
 		}
 		QJsonParseError error;
 		const auto doc = QJsonDocument::fromJson(payload, &error);
-		if (error.error != QJsonParseError::NoError || !doc.isObject() || doc.object().contains("error") ||
-		    !doc.object().value("choices").isArray())
+		const auto object = doc.object();
+		if (error.error != QJsonParseError::NoError || !doc.isObject() || object.contains("error"))
 			return false;
-		const auto choices = doc.object().value("choices").toArray();
+		if (object.contains("usage") || object.contains("timings")) {
+			for (auto i = object.begin(); i != object.end(); ++i)
+				if (i.key() == "usage" || i.key() == "timings")
+					costResponse_.insert(i.key(), i.value());
+		}
+		if (!object.value("choices").isArray())
+			return object.contains("usage") || object.contains("timings");
+		const auto choices = object.value("choices").toArray();
 		if (choices.isEmpty())
-			return true; // optional usage-only event
+			return true;
 		if (choices.size() != 1 || !choices.first().isObject() || finishedChoice_)
 			return false;
 		const auto choice = choices.first().toObject();
@@ -183,6 +201,9 @@ private:
 	void reset()
 	{
 		buffer_.clear();
+		readOffset_ = 0;
+		costResponse_ = {};
+		age_.invalidate();
 		event_.clear();
 		text_.clear();
 		published_.clear();
@@ -192,6 +213,9 @@ private:
 	QNetworkAccessManager network_;
 	QPointer<QNetworkReply> reply_;
 	QByteArray buffer_, event_;
+	QJsonObject costResponse_;
+	QElapsedTimer age_;
+	qsizetype readOffset_ = 0;
 	QString text_, published_;
 	qsizetype received_ = 0;
 	bool done_ = false, failed_ = false, finishedChoice_ = false;

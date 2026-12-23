@@ -1,4 +1,5 @@
 #pragma once
+#include "security.hpp"
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <QStringList>
@@ -43,6 +44,7 @@ public:
 	bool busy() const { return !reply_.isNull(); }
 	void cancel()
 	{
+		zeroize(key_);
 		if (auto *reply = reply_.data()) {
 			reply_.clear();
 			reply->disconnect(this);
@@ -66,13 +68,16 @@ private:
 		if (!port || busy() || !completion || key.size() > 1024 || key.contains(QChar(13)) ||
 		    key.contains(QChar(10)) || !path.startsWith("/v1/"))
 			return false;
+		key_ = key.toUtf8();
 		auto payload = QJsonDocument(body).toJson(QJsonDocument::Compact);
-		if (payload.size() > 262144)
+		if (payload.size() > 262144) {
+			zeroize(key_);
 			return false;
+		}
 		QNetworkRequest http(QUrl(QStringLiteral("http://127.0.0.1:%1").arg(port) + path));
 		http.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
-		if (!key.isEmpty())
-			http.setRawHeader("Authorization", "Bearer " + key.toUtf8());
+		if (!key_.isEmpty())
+			http.setRawHeader("Authorization", "Bearer " + key_);
 		http.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
 		http.setTransferTimeout(get ? 5000 : 60000);
 		auto *reply = get ? manager_.get(http) : manager_.post(http, payload);
@@ -131,6 +136,7 @@ private:
 					result = doc.object();
 			}
 			reply->deleteLater();
+			zeroize(key_);
 			completion(result, error);
 		});
 		return true;
@@ -138,5 +144,6 @@ private:
 
 	QNetworkAccessManager manager_;
 	QPointer<QNetworkReply> reply_;
+	QByteArray key_;
 };
 } // namespace soma

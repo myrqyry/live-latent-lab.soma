@@ -21,9 +21,13 @@ public:
 		for (const auto v : data) {
 			auto h = v.toObject();
 			const auto score = h.value("score");
+			const auto cosine = h.value("cosine_score");
 			const auto id = h.value("id").toString();
 			if (!score.isDouble() || !std::isfinite(score.toDouble()) || score.toDouble() < -1 ||
-			    score.toDouble() > 1 || id.isEmpty() ||
+			    score.toDouble() > 1 || (cosine.isUndefined() ? false : !cosine.isDouble()) ||
+			    (cosine.isDouble() && (!std::isfinite(cosine.toDouble()) || cosine.toDouble() < -1 ||
+			                           cosine.toDouble() > 1)) ||
+			    id.isEmpty() ||
 			    std::any_of(review.rows_.begin(), review.rows_.end(),
 					[&](const QJsonValue &n) { return n.toObject().value("id") == id; }))
 				return {};
@@ -32,7 +36,8 @@ public:
 							{"source", h.value("source")},
 							{"note", h.value("note")},
 							{"created", h.value("created")},
-							{"score", score}});
+							{"score", score},
+							{"cosine_score", cosine.isUndefined() ? score : cosine}});
 		}
 		if (!review.current(space, revision, index))
 			return {};
@@ -71,7 +76,8 @@ public:
 						  {"modality", h.value("mime")},
 						  {"source_uri", h.value("source")},
 						  {"created_utc", h.value("created")},
-						  {"cosine_similarity", h.value("score")},
+						  {"cosine_similarity", h.value("cosine_score")},
+						  {"ranking_score", h.value("score")},
 						  {"raw_media_available", false},
 						  {"text", h.value("note")}});
 		}

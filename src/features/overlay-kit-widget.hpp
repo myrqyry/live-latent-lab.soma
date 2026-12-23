@@ -210,16 +210,15 @@ public:
 						 : "Could not open browser.");
 		});
 		connect(install_, &QPushButton::clicked, this, [this] { install(); });
-		auto *timer = new QTimer(this);
-		connect(timer, &QTimer::timeout, this, [this] {
-			if (isVisible())
-				sync();
-		});
 		provider_->onChanged = [this] {
 			++epoch_;
 			sync();
 		};
-		timer->start(250);
+		QPointer<SomaOverlayKitWidget> guard(this);
+		stateListener_ = runtime_->listeners().add([guard] {
+			if (guard)
+				guard->sync();
+		});
 		{
 			const QSignalBlocker block(toggle);
 			toggle->setChecked(true);
@@ -228,6 +227,7 @@ public:
 		}
 		sync();
 	}
+	~SomaOverlayKitWidget() override { runtime_->listeners().remove(stateListener_); }
 	void setExternalTarget(SomaForegroundProvider::Target target)
 	{
 		provider_->setExternalTarget(std::move(target));
@@ -531,4 +531,5 @@ private:
 	QString sceneCollection_;
 	SomaForegroundProvider *provider_;
 	uint64_t epoch_ = 0;
+	quint64 stateListener_ = 0;
 };

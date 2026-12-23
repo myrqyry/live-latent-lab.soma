@@ -285,6 +285,7 @@ public:
 		scene_->setText(value.isEmpty() ? empty_ : value);
 		if (inputs_)
 			inputs_->setPlainText(getInputs_());
+		refreshPublicTargets();
 	}
 
 	void refreshPublicTargets()

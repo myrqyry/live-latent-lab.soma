@@ -90,19 +90,18 @@ public:
 		connect(compose_, &QPushButton::clicked, this, [this] { compose(); });
 		connect(validate_, &QPushButton::clicked, this, [this] { transaction(true); });
 		connect(apply_, &QPushButton::clicked, this, [this] { transaction(false); });
-		auto *timer = new QTimer(this);
-		timer->setInterval(400);
-		connect(timer, &QTimer::timeout, this, [this] {
-			if (isVisible())
-				sync();
-		});
 		provider_->onChanged = [this] {
 			++epoch_;
 			sync();
 		};
-		timer->start();
+		QPointer<SomaInstrumentWidget> guard(this);
+		stateListener_ = runtime_->listeners().add([guard] {
+			if (guard)
+				guard->sync();
+		});
 		sync();
 	}
+	~SomaInstrumentWidget() override { runtime_->listeners().remove(stateListener_); }
 	void setExternalTarget(SomaForegroundProvider::Target target)
 	{
 		provider_->setExternalTarget(std::move(target));
@@ -284,4 +283,5 @@ private:
 	soma::InstrumentRecipe schema_;
 	SomaForegroundProvider *provider_;
 	uint64_t epoch_ = 0;
+	quint64 stateListener_ = 0;
 };

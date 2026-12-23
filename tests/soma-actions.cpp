@@ -552,6 +552,33 @@ int main(int argc, char **argv)
 	if (!review.prepare(R"({"op":"set_input_volume","target":"a1","value":0.5})", snapshot) ||
 	    review.apply(snapshot) != "verified" || obs_source_get_volume(source) != 0.5f)
 		SOMA_TEST_FAIL(10);
+	{
+		auto beforeUndo = soma::action_snapshot(soma::audio_targets(), {}, {});
+		soma::ActionReview action;
+		if (!action.prepare(R"({"op":"set_input_mute","target":"a1","value":false})", beforeUndo))
+			SOMA_TEST_FAIL(140);
+		auto inverse = action.inverse();
+		if (!inverse || action.apply(beforeUndo) != "verified" || obs_source_muted(source))
+			SOMA_TEST_FAIL(141);
+		auto afterUndo = soma::action_snapshot(soma::audio_targets(), {}, {});
+		soma::ActionUndo undo;
+		undo.set(std::move(inverse), afterUndo);
+		if (!undo.available(afterUndo) || undo.apply(afterUndo) != "verified" || !obs_source_muted(source))
+			SOMA_TEST_FAIL(142);
+		auto staleBefore = soma::action_snapshot(soma::audio_targets(), {}, {});
+		soma::ActionReview volume;
+		if (!volume.prepare(R"({"op":"set_input_volume","target":"a1","value":0.25})", staleBefore))
+			SOMA_TEST_FAIL(143);
+		auto staleInverse = volume.inverse();
+		if (!staleInverse || volume.apply(staleBefore) != "verified")
+			SOMA_TEST_FAIL(144);
+		undo.set(std::move(staleInverse), soma::action_snapshot(soma::audio_targets(), {}, {}));
+		obs_source_set_volume(source, 0.75f);
+		if (undo.available(soma::action_snapshot(soma::audio_targets(), {}, {})) ||
+		    undo.apply(soma::action_snapshot(soma::audio_targets(), {}, {})) != "unavailable" ||
+		    obs_source_get_volume(source) != 0.75f)
+			SOMA_TEST_FAIL(145);
+	}
 	// Saved recipes bind identity, not ephemeral catalog positions.
 	QTemporaryDir work;
 	soma::SavedWorkflows library(work.filePath("workflows.json"));
@@ -665,6 +692,37 @@ int main(int argc, char **argv)
 	automation.disarm("test");
 	if (automation.run(ticket, read, 8, 6003, log) || obs_source_get_volume(source) != 0.5f)
 		SOMA_TEST_FAIL(133);
+	{
+		auto second = cue;
+		second.name = "Second cue";
+		auto step = second.steps.first().toObject();
+		step["value"] = 0.5;
+		second.steps = QJsonArray{step};
+		soma::SceneAutomationManager manager;
+		auto managerState = original;
+		auto managerRead = [&] {
+			managerState.audio = soma::audio_targets();
+			return managerState;
+		};
+		if (!manager.arm(cue, "scene2", managerRead(), 21) ||
+		    !manager.arm(second, "scene1", managerRead(), 21) ||
+		    manager.arm(cue, "scene2", managerRead(), 21) || manager.ruleCount() != 2)
+			SOMA_TEST_FAIL(146);
+		managerState.program = "scene2";
+		auto managerTicket = manager.observe(managerRead(), 21, 100);
+		if (!managerTicket || !manager.run(managerTicket, managerRead, 21, 101, log) ||
+		    obs_source_get_volume(source) != 0.25f)
+			SOMA_TEST_FAIL(147);
+		managerState.program = "scene1";
+		managerTicket = manager.observe(managerRead(), 21, 102);
+		if (!managerTicket || !manager.run(managerTicket, managerRead, 21, 103, log) ||
+		    obs_source_get_volume(source) != 0.5f || manager.ruleCount() != 2)
+			SOMA_TEST_FAIL(148);
+		manager.disarmRule("scene2");
+		if (manager.ruleCount() != 1)
+			SOMA_TEST_FAIL(149);
+		manager.disarm("test");
+	}
 	auto bad = recipe;
 	auto changed = bad[0].toObject();
 	changed["op"] = "stop_stream";

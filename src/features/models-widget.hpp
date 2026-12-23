@@ -13,6 +13,7 @@
 #include <QLocale>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QPointer>
 #include <QSpinBox>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -575,8 +576,10 @@ public:
 			alternative->setEnabled(runtime_->active() && !running && !embedding &&
 						runtime_->hasCostProfile());
 			stop->setEnabled(running);
+			const auto diagnostic = runtime_->managed().lastErrorSummary();
 			status->setText("Generation: " + runtime_->managed().status() + "\n" +
-					runtime_->managed().mediaStatus() + "\n" + runtime_->managedCostStatus());
+					runtime_->managed().mediaStatus() + "\n" + runtime_->managedCostStatus() +
+					(diagnostic.isEmpty() ? QString{} : "\nStartup diagnostic: " + diagnostic));
 			embeddingStatus->setText("Embeddings: " + runtime_->embeddingModel().status() + "\n" +
 						 runtime_->embeddingModel().mediaStatus());
 		};
@@ -598,12 +601,30 @@ public:
 				runtime_->stopManaged();
 			sync();
 		});
-		auto *timer = new QTimer(this);
-		connect(timer, &QTimer::timeout, this, sync);
-		timer->start(250);
+		QPointer<SomaModelsWidget> guard(this);
+		managedListener_ = runtime_->managed().listeners().add([guard, sync] {
+			if (guard)
+				sync();
+		});
+		embeddingListener_ = runtime_->embeddingModel().listeners().add([guard, sync] {
+			if (guard)
+				sync();
+		});
+		profileListener_ = runtime_->profiles().listeners().add([guard, sync] {
+			if (guard)
+				sync();
+		});
 		sync();
+	}
+
+	~SomaModelsWidget() override
+	{
+		runtime_->managed().listeners().remove(managedListener_);
+		runtime_->embeddingModel().listeners().remove(embeddingListener_);
+		runtime_->profiles().listeners().remove(profileListener_);
 	}
 
 private:
 	std::shared_ptr<soma::Synapse> runtime_;
+	quint64 managedListener_ = 0, embeddingListener_ = 0, profileListener_ = 0;
 };

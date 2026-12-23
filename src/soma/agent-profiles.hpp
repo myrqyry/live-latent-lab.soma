@@ -1,4 +1,5 @@
 #pragma once
+#include "atomic-json-store.hpp"
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -34,17 +35,20 @@ public:
 		rows_.clear();
 		if (file_.isEmpty())
 			return fail("Agent storage unavailable.");
-		QFile f(file_);
-		existed_ = f.exists();
+		auto stored = AtomicJsonStore::read(file_, 524288);
+		if (stored.error == AtomicJsonError::Symlink)
+			return fail("Agent storage symlink refused.");
+		if (stored.error != AtomicJsonError::None)
+			return fail(stored.error == AtomicJsonError::TooLarge ? QStringLiteral("Invalid agent file; preserved.")
+													  : QStringLiteral("Cannot read bounded agent file."));
+		existed_ = stored.existed;
 		if (!existed_) {
 			snapshot_.clear();
 			loaded_ = true;
 			error_.clear();
 			return true;
 		}
-		if (!f.open(QIODevice::ReadOnly) || f.size() > 524288)
-			return fail("Cannot read bounded agent file.");
-		auto bytes = f.read(524289);
+		const auto bytes = stored.bytes;
 		QJsonParseError err;
 		auto doc = QJsonDocument::fromJson(bytes, &err);
 		auto root = doc.object();
@@ -146,22 +150,16 @@ private:
 			error_.clear();
 			return true;
 		}
-		if (!QDir().mkpath(QFileInfo(file_).absolutePath()))
-			return fail("Cannot create bounded agent file.");
-		QLockFile lock(file_ + ".lock");
-		if (!lock.tryLock(0))
+		const auto result = AtomicJsonStore::write(file_, bytes, snapshot_, existed_, 524288);
+		if (result == AtomicJsonError::Busy)
 			return fail("Agent file busy.");
-		QFile current(file_);
-		if (current.exists() != existed_ ||
-		    (existed_ && (!current.open(QIODevice::ReadOnly) || current.read(524289) != snapshot_))) {
+		if (result == AtomicJsonError::Changed) {
 			loaded_ = false;
 			return fail("Agent file changed; reload before saving. Preserved.");
 		}
-		current.close();
-		QSaveFile f(file_);
-		if (!f.open(QIODevice::WriteOnly) ||
-		    !f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner) ||
-		    f.write(bytes) != bytes.size() || !f.commit())
+		if (result == AtomicJsonError::CreateFailed)
+			return fail("Cannot create bounded agent file.");
+		if (result != AtomicJsonError::None)
 			return fail("Cannot save agents atomically.");
 		rows_ = next;
 		snapshot_ = bytes;

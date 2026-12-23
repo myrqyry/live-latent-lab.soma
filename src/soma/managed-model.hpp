@@ -1,6 +1,8 @@
 #pragma once
 #include "local-media.hpp"
 #include "embedding-space.hpp"
+#include "security.hpp"
+#include "state-listeners.hpp"
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
@@ -28,6 +30,7 @@ namespace soma {
 // No downloads, shells, process enumeration, or signals to unowned processes.
 class ManagedModel final : public QObject {
 public:
+	Q_DISABLE_COPY_MOVE(ManagedModel);
 	struct Config {
 		QString executable, modelPath;
 		int gpuLayers = 0, context = 2048, threads = 4;
@@ -57,8 +60,15 @@ public:
 		});
 		connect(&process_, &QProcess::readyReadStandardOutput, this,
 			[this] { process_.readAllStandardOutput(); });
-		connect(&process_, &QProcess::readyReadStandardError, this,
-			[this] { process_.readAllStandardError(); });
+		connect(&process_, &QProcess::readyReadStandardError, this, [this] {
+			auto chunk = QString::fromUtf8(process_.readAllStandardError());
+			chunk = redact_path(redact_secrets(chunk), secret_ ? secret_->path() : QString{});
+			if (!key_.isEmpty())
+				chunk.replace(key_, QStringLiteral("[redacted]"));
+			stderrTail_ += chunk.toUtf8();
+			if (stderrTail_.size() > 2048)
+				stderrTail_.remove(0, stderrTail_.size() - 2048);
+		});
 		connect(&process_, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
 			if (error == QProcess::FailedToStart)
 				finish("Could not start the selected executable.");
@@ -77,6 +87,10 @@ public:
 	qint64 ownedProcessId() const { return process_.processId(); }
 	bool ready() const { return ready_ && running() && !stopping_; }
 	QString status() const { return status_; }
+	QString lastErrorSummary() const
+	{
+		return ready() || running() ? QString{} : QString::fromUtf8(stderrTail_).trimmed();
+	}
 	QString mediaStatus() const { return projectorConfigured_ && ready() ? media_.label() : QString{}; }
 	bool gpuRequested() const { return running() && gpuLayers_ > 0; }
 	uint64_t revision() const { return revision_; }
@@ -94,6 +108,7 @@ public:
 		return space_;
 	}
 	std::function<void()> onLost;
+	StateListenerSet &listeners() { return listeners_; }
 	// Caller-owned idle predicate: do not infer endpoint failure from a busy
 	// single-slot model. The health probe itself never starts inference.
 	std::function<bool()> healthIdle;
@@ -102,6 +117,8 @@ public:
 	{
 		if (closed_ || running() || secret_)
 			return false;
+		StateListenerNotification notification(listeners_);
+		stderrTail_.clear();
 		if (config.mtpDraftMax < 1 || config.mtpDraftMax > 64) {
 			status_ = "Draft token budget must be from 1 to 64.";
 			return false;
@@ -292,7 +309,9 @@ public:
 	{
 		if (!running())
 			return;
+		StateListenerNotification notification(listeners_);
 		stopping_ = true;
+		stderrTail_.clear();
 		invalidate();
 		status_ = "Stopping owned server…";
 		process_.terminate();
@@ -302,6 +321,7 @@ public:
 	{
 		if (closed_)
 			return;
+		StateListenerNotification notification(listeners_);
 		closed_ = true;
 		onLost = {};
 		stop();
@@ -334,14 +354,17 @@ private:
 	}
 	void finish(const QString &status)
 	{
+		StateListenerNotification notification(listeners_);
 		invalidate();
 		kill_.stop();
-		key_.clear();
+		zeroize(key_);
 		port_ = 0;
 		secret_.reset();
 #ifdef __linux__
 		coldLease_.release();
 #endif
+		if (stopping_)
+			stderrTail_.clear();
 		stopping_ = false;
 		status_ = status;
 	}
@@ -371,6 +394,8 @@ private:
 		connect(reply, &QNetworkReply::finished, this, [this, reply] {
 			if (probe_ != reply)
 				return;
+			const auto previousStatus = status_;
+			const bool previousReady = ready_;
 			probe_.clear();
 			const bool ok = reply->error() == QNetworkReply::NoError &&
 					reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 200 &&
@@ -425,6 +450,8 @@ private:
 			}
 			if (healthy && ready_)
 				status_ = "Local model ready";
+			if (status_ != previousStatus || ready_ != previousReady)
+				listeners_.notify();
 		});
 	}
 #ifdef __linux__
@@ -438,6 +465,8 @@ private:
 	std::unique_ptr<QTemporaryDir> secret_;
 	int gpuLayers_ = 0;
 	QString alias_, key_, terminalReason_, status_ = "Stopped";
+	QByteArray stderrTail_;
+	StateListenerSet listeners_;
 	int healthFailures_ = 0;
 	bool everReady_ = false, projectorConfigured_ = false;
 	MediaCapabilities media_;

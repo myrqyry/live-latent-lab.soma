@@ -1,4 +1,5 @@
 #pragma once
+#include "atomic-json-store.hpp"
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -108,18 +109,19 @@ public:
 			loaded_ = true;
 			return true;
 		}
-		QFile f(file_);
-		existed_ = f.exists();
-		if (QFileInfo(file_).isSymLink())
+		auto stored = AtomicJsonStore::read(file_, 262144);
+		if (stored.error == AtomicJsonError::Symlink)
 			return fail("Skill settings symlink refused.");
+		if (stored.error != AtomicJsonError::None)
+			return fail(stored.error == AtomicJsonError::TooLarge ? QStringLiteral("Invalid skill settings; preserved.")
+													  : QStringLiteral("Cannot read bounded skill settings."));
+		existed_ = stored.existed;
 		if (!existed_) {
 			rows_ = next;
 			loaded_ = true;
 			return true;
 		}
-		if (!f.open(QIODevice::ReadOnly) || f.size() > 262144)
-			return fail("Cannot read bounded skill settings.");
-		auto bytes = f.read(262145);
+		const auto bytes = stored.bytes;
 		QJsonParseError err;
 		auto doc = QJsonDocument::fromJson(bytes, &err);
 		auto root = doc.object();
@@ -270,23 +272,17 @@ private:
 			error_.clear();
 			return true;
 		}
-		if (!QDir().mkpath(QFileInfo(file_).absolutePath()))
-			return fail("Cannot create skill settings.");
-		QLockFile lock(file_ + ".lock");
-		if (!lock.tryLock(0))
+		const auto result = AtomicJsonStore::write(file_, bytes, snapshot_, existed_, 262144);
+		if (result == AtomicJsonError::Busy)
 			return fail("Skill settings busy.");
-		QFile current(file_);
-		if (QFileInfo(file_).isSymLink() || current.exists() != existed_ ||
-		    (existed_ && (!current.open(QIODevice::ReadOnly) || current.read(262145) != snapshot_))) {
+		if (result == AtomicJsonError::Changed) {
 			loaded_ = false;
 			++revision_;
 			return fail("Skill settings changed; reload. Preserved.");
 		}
-		current.close();
-		QSaveFile f(file_);
-		if (!f.open(QIODevice::WriteOnly) ||
-		    !f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner) ||
-		    f.write(bytes) != bytes.size() || !f.commit())
+		if (result == AtomicJsonError::CreateFailed)
+			return fail("Cannot create skill settings.");
+		if (result != AtomicJsonError::None)
 			return fail("Cannot save skill settings.");
 		rows_ = next;
 		snapshot_ = bytes;

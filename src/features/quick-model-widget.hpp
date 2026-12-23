@@ -4,6 +4,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
+#include <QPointer>
 #include <QSignalBlocker>
 #include <QSizePolicy>
 #include <QTimer>
@@ -76,10 +77,22 @@ public:
 			}
 			sync();
 		});
-		auto *timer = new QTimer(this);
-		connect(timer, &QTimer::timeout, this, [this] { sync(); });
-		timer->start(250);
+		QPointer<SomaQuickModelWidget> guard(this);
+		modelListener_ = model().listeners().add([guard] {
+			if (guard)
+				guard->sync();
+		});
+		profileListener_ = runtime_->profiles().listeners().add([guard] {
+			if (guard)
+				guard->sync();
+		});
 		sync();
+	}
+
+	~SomaQuickModelWidget() override
+	{
+		model().listeners().remove(modelListener_);
+		runtime_->profiles().listeners().remove(profileListener_);
 	}
 
 private:
@@ -135,4 +148,5 @@ private:
 	QLabel *status_;
 	QStringList names_;
 	QString error_;
+	quint64 modelListener_ = 0, profileListener_ = 0;
 };

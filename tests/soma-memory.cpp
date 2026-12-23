@@ -135,10 +135,110 @@ static int search_equivalence_checks()
 	return 0;
 }
 
+static int vector_v2_checks()
+{
+	{
+		QTemporaryDir storage;
+		const QString space(64, 'c');
+		const QString id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+		QJsonObject row{{"id", id},
+				{"mime", "text"},
+				{"source", "legacy"},
+				{"note", "legacy note"},
+				{"created", QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs)},
+				{"vector", QJsonArray{1., 0., 0.}}};
+		QFile legacy(storage.filePath(space + ".json"));
+		if (!legacy.open(QIODevice::WriteOnly) ||
+		    legacy.write(QJsonDocument(QJsonObject{{"version", 1}, {"space", space}, {"rows", QJsonArray{row}}})
+				     .toJson(QJsonDocument::Compact)) <= 0)
+			return 80;
+		legacy.close();
+		soma::VectorIndex index(storage.path(), space);
+		if (!index.rows() || index.rows()->size() != 1)
+			return 81;
+		const auto added = index.put("text", "new", "new note", QJsonArray{0., 1., 0.});
+		if (added.isEmpty() || !QFileInfo::exists(storage.filePath(space + ".vec")))
+			return 82;
+		soma::VectorIndex reopened(storage.path(), space);
+		auto rows = reopened.rows();
+		if (!rows || rows->size() != 2)
+			return 83;
+		QFile metadata(storage.filePath(space + ".json"));
+		if (!metadata.open(QIODevice::ReadOnly))
+			return 84;
+		const auto root = QJsonDocument::fromJson(metadata.readAll()).object();
+		if (root.value("version").toInt() != 2 || root.value("rows").toArray().first().toObject().contains("vector"))
+			return 85;
+		auto hits = reopened.search(QJsonArray{1., 0., 0.});
+		if (!hits || hits->size() != 2 || hits->first().id != id)
+			return 86;
+	}
+	{
+		QTemporaryDir storage;
+		const QString space(64, 'd');
+		soma::VectorIndex index(storage.path(), space);
+		const auto id = index.put("text", "source", "note", QJsonArray{1., 0.});
+		if (id.isEmpty())
+			return 87;
+		QFile vectors(storage.filePath(space + ".vec"));
+		if (!vectors.open(QIODevice::ReadWrite) || vectors.seek(60) == false || vectors.write("X", 1) != 1)
+			return 88;
+		vectors.close();
+		if (index.rows() || !index.put("text", "other", "other", QJsonArray{0., 1.}).isEmpty())
+			return 89;
+	}
+	{
+		QTemporaryDir storage;
+		const QString space(64, 'e');
+		soma::VectorIndex index(storage.path(), space);
+		const auto id = index.put("text", "source", "note", QJsonArray{1.});
+		if (id.isEmpty() || !index.remove(id))
+			return 90;
+		soma::VectorIndex reopened(storage.path(), space);
+		auto rows = reopened.rows();
+		if (!rows || !rows->isEmpty() || !reopened.search(QJsonArray{1.}) ||
+		    reopened.search(QJsonArray{1., 0.}) ||
+		    !reopened.put("text", "wrong dimension", "new", QJsonArray{1., 0.}).isEmpty() ||
+		    reopened.put("text", "new", "new", QJsonArray{1.}).isEmpty())
+			return 91;
+	}
+	{
+		QTemporaryDir storage;
+		const QString space(64, 'f');
+		soma::VectorIndex index(storage.path(), space);
+		const int capacity = qEnvironmentVariableIsSet("SOMA_TEST_FULL_CAPACITY") ? 4096 : 130;
+		for (int i = 0; i < capacity; ++i)
+			if (index.put("text", "source", "note", QJsonArray{double(i + 1)}).isEmpty())
+				return 92;
+		auto rows = index.rows();
+		if (!rows || rows->size() != capacity)
+			return 93;
+		if (capacity == 4096 && !index.put("text", "overflow", "note", QJsonArray{1.}).isEmpty())
+			return 96;
+	}
+	{
+		QTemporaryDir storage;
+		const QString space(64, '0');
+		soma::VectorIndex index(storage.path(), space);
+		if (index.put("text", "one", "generic", QJsonArray{1., 0.}).isEmpty() ||
+		    index.put("text", "two", "HAZELQUARTZ codename", QJsonArray{0.8, 0.6}).isEmpty())
+			return 94;
+		const QJsonArray query{1., 0.};
+		auto cosine = index.search(query);
+		auto hybrid = index.search(query, "HAZELQUARTZ");
+		if (!cosine || !hybrid || cosine->first().note != "generic" || hybrid->first().note != "HAZELQUARTZ codename" ||
+		    hybrid->first().cosineScore <= 0)
+			return 95;
+	}
+	return 0;
+}
+
 int main(int argc, char **argv)
 {
 	QCoreApplication app(argc, argv);
 	if (const int rc = search_equivalence_checks())
+		return rc;
+	if (const int rc = vector_v2_checks())
 		return rc;
 	{
 		QTemporaryDir storage;

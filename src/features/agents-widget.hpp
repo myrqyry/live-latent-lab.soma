@@ -497,7 +497,19 @@ public:
 		timer->start(200);
 		modelRevision_ = provider_->stamp();
 		refresh({});
+		QPointer<SomaAgentsWidget> guard(this);
+		modelListener_ = runtime_->managed().listeners().add([guard] {
+			if (!guard)
+				return;
+			const auto stamp = guard->provider_->stamp();
+			if (guard->modelRevision_ == stamp)
+				return;
+			guard->modelRevision_ = stamp;
+			guard->reset();
+			guard->sync();
+		});
 	}
+	~SomaAgentsWidget() override { runtime_->managed().listeners().remove(modelListener_); }
 	void setExternalTarget(SomaForegroundProvider::Target target)
 	{
 		provider_->setExternalTarget(std::move(target));
@@ -937,6 +949,7 @@ private:
 	bool loading_ = false, busy_ = false, eventBusy_ = false;
 	SomaForegroundProvider *provider_;
 	SomaForegroundProvider::Stamp modelRevision_{};
+	quint64 modelListener_ = 0;
 	uint64_t epoch_ = 0, eventEpoch_ = 0;
 	QString lastScene_, pendingEvent_, editingId_;
 	QElapsedTimer eventClock_, pendingAge_;

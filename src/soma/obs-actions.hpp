@@ -975,6 +975,26 @@ public:
 		return result;
 	}
 
+	std::optional<ActionReview> inverse() const
+	{
+		if (!pending() || !proposal_ || construction_ || shader_ || property_ || registeredFilter_ || visual_)
+			return {};
+		const auto &p = *proposal_;
+		if (p.op == "set_current_program_scene")
+			return {};
+		ActionReview result;
+		result.proposal_ = p;
+		if (p.op == "set_scene_item_transform") {
+			const auto prior = p.expected.toObject();
+			result.proposal_->expected = requested_transform(prior, p.value.toObject());
+			result.proposal_->value = prior;
+		} else {
+			result.proposal_->expected = p.value;
+			result.proposal_->value = p.expected;
+		}
+		result.age_.start();
+		return result;
+	}
 private:
 	struct Proposal {
 		QString op, uuid, name;
@@ -990,6 +1010,49 @@ private:
 	std::optional<RegisteredFilter> registeredFilter_;
 	std::optional<VisualAuthoring> visual_;
 	QString visualCollection_;
+	QElapsedTimer age_;
+};
+class ActionUndo {
+public:
+	static constexpr qint64 lifetimeMs = 30000;
+	void clear()
+	{
+		review_.reset();
+		collection_.clear();
+		age_.invalidate();
+	}
+	void set(std::optional<ActionReview> inverse, const ActionSnapshot &now)
+	{
+		clear();
+		if (!inverse)
+			return;
+		review_ = std::move(*inverse);
+		collection_ = now.collection;
+		age_.start();
+	}
+	bool available(const ActionSnapshot &now)
+	{
+		if (!review_ || !age_.isValid() || age_.elapsed() > lifetimeMs || collection_ != now.collection ||
+		    !review_->matches(now)) {
+			clear();
+			return false;
+		}
+		return true;
+	}
+	QString apply(const ActionSnapshot &now)
+	{
+		if (!available(now))
+			return QStringLiteral("unavailable");
+		const auto result = review_->apply(now);
+		if (result == "verified")
+			clear();
+		return result;
+	}
+	QString description() const { return review_ ? review_->description() : QString{}; }
+
+private:
+	std::optional<ActionReview> review_;
+	QString collection_;
 	QElapsedTimer age_;
 };
 // Each step is independently confirmed. Preflight all remaining steps before
@@ -1200,6 +1263,10 @@ public:
 		return result;
 	}
 
+	std::optional<ActionReview> nextInverse() const
+	{
+		return pending() ? steps_.first().inverse() : std::optional<ActionReview>{};
+	}
 private:
 	QVector<ActionReview> steps_, guards_;
 	QString collection_;

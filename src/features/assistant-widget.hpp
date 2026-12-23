@@ -346,7 +346,7 @@ public:
 			// synchronous frontend event invalidated this review.
 			apply_->setEnabled(false);
 			const auto result = review_.apply(now, switchScene_, current_);
-			if (result == "verified" && inverse)
+			if (result == "verified" && inverse && !review_.pending())
 				undo_.set(std::move(inverse), now);
 			if (request != generation_)
 				return;
@@ -736,7 +736,9 @@ private:
 		propose_->setEnabled(canDraft && (!usePerception_->isChecked() || preparedValid()));
 		apply_->setText(review_.remaining() > 1 ? "Confirm next step" : "Confirm and apply");
 		apply_->setEnabled(runtime_->active() && reviewValid() && review_.pending());
-		const bool undoAvailable = snapshot_ && runtime_->active() && undo_.available(snapshot_());
+		const bool reviewHasPendingSteps = review_.pending() && review_.remaining() > 1;
+		const bool undoAvailable =
+			!reviewHasPendingSteps && snapshot_ && runtime_->active() && undo_.available(snapshot_());
 		undoButton_->setEnabled(undoAvailable);
 		undoButton_->setToolTip(undoAvailable ? "Restore the prior value with live readback verification."
 								      : "No current reversible action is available for Undo.");

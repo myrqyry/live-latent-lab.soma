@@ -384,25 +384,6 @@ public:
 							  draftMax->value(),
 							  selfSpec->isChecked()};
 		};
-		connect(importCost, &QPushButton::clicked, this, [=] {
-			const auto path = QFileDialog::getOpenFileName(this, "Import measured model receipt", {},
-								       "JSON (*.json)");
-			if (path.isEmpty())
-				return;
-			const auto error = runtime_->importCostProfile(path, config());
-			profileStatus->setText(
-				error.isEmpty()
-					? QString("%1 GPU calibration(s) retained.").arg(runtime_->costProfileCount()) +
-						  " Matching starts check measured memory plus 1024 MiB broadcast headroom."
-					: error);
-		});
-		connect(clearCost, &QPushButton::clicked, this, [=] {
-			if (QMessageBox::question(this, "Clear all GPU calibrations?",
-						  "Remove every saved measured GPU receipt?") == QMessageBox::Yes)
-				profileStatus->setText(runtime_->clearCostProfile()
-							       ? "GPU calibration library cleared."
-							       : "Could not clear GPU calibration library.");
-		});
 		// Each role has independent unsaved settings. Never silently reuse
 		// generation weights or GPU layers when switching to embeddings.
 		struct RoleDrafts {
@@ -583,6 +564,28 @@ public:
 			embeddingStatus->setText("Embeddings: " + runtime_->embeddingModel().status() + "\n" +
 						 runtime_->embeddingModel().mediaStatus());
 		};
+		connect(importCost, &QPushButton::clicked, this, [=] {
+			const auto path = QFileDialog::getOpenFileName(this, "Import measured model receipt", {},
+							       "JSON (*.json)");
+			if (path.isEmpty())
+				return;
+			const auto error = runtime_->importCostProfile(path, config());
+			profileStatus->setText(
+				error.isEmpty()
+					? QString("%1 GPU calibration(s) retained.").arg(runtime_->costProfileCount()) +
+						  " Matching starts check measured memory plus 1024 MiB broadcast headroom."
+					: error);
+			sync();
+		});
+		connect(clearCost, &QPushButton::clicked, this, [=] {
+			if (QMessageBox::question(this, "Clear all GPU calibrations?",
+						  "Remove every saved measured GPU receipt?") == QMessageBox::Yes) {
+				profileStatus->setText(runtime_->clearCostProfile()
+							       ? "GPU calibration library cleared."
+							       : "Could not clear GPU calibration library.");
+				sync();
+			}
+		});
 		connect(role, &QComboBox::currentIndexChanged, this, [=] { sync(); });
 		connect(binary, &QLineEdit::textChanged, this, [=] { sync(); });
 		connect(model, &QLineEdit::textChanged, this, [=] { sync(); });

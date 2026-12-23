@@ -674,6 +674,7 @@ public:
 		    !StreamClient::validRequest(target->port, target->model, prompt, target->key, maxTokens))
 			return false;
 		retireSuggestion("Suggestion yielded to interactive stream.");
+		const auto revision = managed_.revision();
 		managedCompletion_ = withNotifications(std::move(completion));
 		if (stream_.chat(
 			    target->port, target->model, prompt, std::move(progress),
@@ -684,12 +685,14 @@ public:
 					    cb(text, error);
 			    },
 			    target->key, maxTokens,
-			    [this, revision = managed_.revision()](QJsonObject response, qint64 elapsed) {
+			    [this, revision](QJsonObject response, qint64 elapsed) {
 				    if (managed_.ready() && managed_.revision() == revision) {
 					    lastCost_ = LlamaClient::measure(response, elapsed);
 					    costRevision_ = revision;
 				    }
 			    })) {
+			lastCost_.reset();
+			costRevision_ = revision;
 			++chatRevision_;
 			notifyChanged();
 			return true;

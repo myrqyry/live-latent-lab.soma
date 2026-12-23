@@ -579,6 +579,29 @@ int main(int argc, char **argv)
 		    obs_source_get_volume(source) != 0.75f)
 			SOMA_TEST_FAIL(145);
 	}
+	{
+		const auto priorMuted = obs_source_muted(source);
+		const auto priorVolume = obs_source_get_volume(source);
+		obs_source_set_muted(source, false);
+		obs_source_set_volume(source, 1.0f);
+		auto multiSnapshot = soma::action_snapshot(soma::audio_targets(), {}, {});
+		multiSnapshot.collection = "multi-undo";
+		soma::WorkflowReview multi;
+		if (!multi.prepare(
+				R"([{"op":"set_input_mute","target":"a1","value":true},{"op":"set_input_volume","target":"a1","value":0.25}])",
+				multiSnapshot, true) ||
+		    multi.remaining() != 2 || multi.nextInverse())
+			SOMA_TEST_FAIL(251);
+		if (multi.apply(multiSnapshot) != "verified" || multi.remaining() != 1 || !multi.pending())
+			SOMA_TEST_FAIL(252);
+		if (!multi.nextInverse())
+			SOMA_TEST_FAIL(253);
+		if (multi.apply(soma::action_snapshot(soma::audio_targets(), {}, {})) != "verified" ||
+		    multi.pending() || multi.nextInverse())
+			SOMA_TEST_FAIL(254);
+		obs_source_set_muted(source, priorMuted);
+		obs_source_set_volume(source, priorVolume);
+	}
 	// Saved recipes bind identity, not ephemeral catalog positions.
 	QTemporaryDir work;
 	soma::SavedWorkflows library(work.filePath("workflows.json"));
@@ -869,6 +892,23 @@ int main(int argc, char **argv)
 	if (desired.value("crop") != QJsonArray{12, 24, 36, 48} || desired.value("alignment") != 5 ||
 	    desired.value("scale_x") != 1)
 		SOMA_TEST_FAIL(105);
+	auto inverseLayout = layout;
+	inverseLayout.items[0].transform["canvas_width"] = 1920;
+	inverseLayout.items[0].transform["canvas_height"] = 1080;
+	inverseLayout.items[0].transform["crop_to_bounds"] = false;
+	inverseLayout.items[0].transform["bounds_type"] = 0;
+	soma::ActionReview transformUndo;
+	if (!transformUndo.prepare(cropAction(R"({"x":400,"y":300})"), inverseLayout))
+		SOMA_TEST_FAIL(109);
+	const auto transformInverse = transformUndo.inverse();
+	const auto inverseValue =
+		transformInverse ? transformInverse->recipe().value("value").toObject() : QJsonObject{};
+	if (!transformInverse || inverseValue.size() != 2 ||
+	    inverseValue.value("x") != inverseLayout.items[0].transform.value("x") ||
+	    inverseValue.value("y") != inverseLayout.items[0].transform.value("y") ||
+	    inverseValue.contains("canvas_width") || inverseValue.contains("crop_to_bounds") ||
+	    inverseValue.contains("source_width") || inverseValue.contains("bounds_type"))
+		SOMA_TEST_FAIL(109);
 	auto nativeMove = soma::decode_action_calls(
 		mutate("set_scene_item_transform", R"({"target":"i1","value":{"x":10,"y":20}})"), tools, false);
 	if (nativeMove.isEmpty() || !review.prepare(nativeMove, layout))

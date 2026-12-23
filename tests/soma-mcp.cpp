@@ -188,9 +188,18 @@ int main(int argc, char **argv)
 	if (!client.refresh() || !waitFor([&] { return !client.busy(); }))
 		return 5;
 	tool = client.tools().first().toObject();
-	if (!client.call(tool, QJsonObject{{"text", "hello"}}) || client.call(tool, {}) ||
-	    !waitFor([&] { return !client.busy(); }) || calls != 1 || !client.result().contains("hello") ||
-	    !client.ready() || client.readableResult() != "hello")
+	bool callNotification = false;
+	const auto callListener = client.listeners().add([&] {
+		if (!client.busy() && client.result().contains("notification-echo"))
+			callNotification = true;
+	});
+	const bool callStarted =
+		client.call(tool, QJsonObject{{"text", "notification-echo"}}) && !client.call(tool, {});
+	const bool callFinished = waitFor([&] { return !client.busy() && callNotification; });
+	client.listeners().remove(callListener);
+	if (!callStarted || !callFinished || calls != 1 ||
+	    !client.result().contains("notification-echo") || !client.ready() ||
+	    client.readableResult() != "notification-echo")
 		return 6;
 	mode = 2;
 	if (!client.call(tool, QJsonObject{{"text", "error result"}}) || !waitFor([&] { return !client.busy(); }) ||

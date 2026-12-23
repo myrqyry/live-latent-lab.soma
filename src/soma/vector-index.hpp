@@ -245,6 +245,10 @@ private:
 	}
 	QString path() const { return QDir(root_).filePath(space_ + ".json"); }
 	QString vectorPath() const { return QDir(root_).filePath(space_ + ".vec"); }
+	QString generationVectorPath(const QString &generation) const
+	{
+		return QDir(root_).filePath(space_ + "." + generation + ".vec");
+	}
 	std::optional<QVector<Row>> readV1(const QJsonObject &root, const QByteArray &bytes)
 	{
 		if (bytes.size() > 8 * 1024 * 1024 || root.value("version") != 1 || root.value("space") != space_ ||
@@ -261,6 +265,7 @@ private:
 			out.append(std::move(r));
 		}
 		dimension_ = out.isEmpty() ? 0 : out.first().vector.size();
+		activeVectorPath_.clear();
 		return out;
 	}
 	std::optional<QVector<Row>> readV2(const QJsonObject &root)
@@ -269,16 +274,23 @@ private:
 		const auto dimension = root.value("dimension").toInt(-1);
 		const auto checksum = root.value("vector_sha256").toString();
 		const auto rowsValue = root.value("rows");
+		const auto vectorFileValue = root.value("vector_file");
+		const auto vectorFileName = vectorFileValue.toString();
+		const auto expectedVectorFile = space_ + "." + generation + ".vec";
 		if (root.value("version") != 2 || root.value("space") != space_ ||
 		    QUuid(generation).isNull() || QUuid(generation).toString(QUuid::WithoutBraces) != generation ||
 		    dimension < 0 || dimension > maxDimensions || !rowsValue.isArray() ||
 		    rowsValue.toArray().size() > maxRecords || (dimension == 0 && !rowsValue.toArray().isEmpty()) ||
-		    checksum.size() != 64)
+		    checksum.size() != 64 ||
+		    (!vectorFileValue.isUndefined() &&
+		     (!vectorFileValue.isString() || vectorFileName != expectedVectorFile)))
 			return failRead("Invalid index; preserved.");
-		QFileInfo vectorInfo(vectorPath());
+		const auto vectorFilePath = vectorFileValue.isUndefined() ? vectorPath() :
+																 QDir(root_).filePath(vectorFileName);
+		QFileInfo vectorInfo(vectorFilePath);
 		if (vectorInfo.isSymLink())
 			return failRead("Index symlink refused.");
-		QFile vectorFile(vectorPath());
+		QFile vectorFile(vectorFilePath);
 		if (!vectorFile.open(QIODevice::ReadOnly) || vectorFile.size() > headerBytes + maxVectorBytes)
 			return failRead("Cannot read bounded index.");
 		const auto bytes = vectorFile.read(headerBytes + maxVectorBytes + 1);
@@ -313,6 +325,7 @@ private:
 		if (!unpackPayload(payload, dimension, out))
 			return failRead("Invalid index row; preserved.");
 		dimension_ = dimension;
+		activeVectorPath_ = vectorFilePath;
 		return out;
 	}
 	static bool validRowMetadata(const Row &r)
@@ -330,6 +343,7 @@ private:
 	std::optional<QVector<Row>> read()
 	{
 		error_.clear();
+		activeVectorPath_.clear();
 		if (!validSpace())
 			return failRead("Index space unavailable.");
 		if (QFileInfo(path()).isSymLink())
@@ -380,6 +394,7 @@ private:
 		binary += data;
 		if (binary.size() != headerBytes + data.size())
 			return failWrite("Atomic index write failed.");
+		const auto vectorFilePath = generationVectorPath(generation);
 		QJsonArray metadataRows;
 		qsizetype offset = 0;
 		for (const auto &row : packedRows) {
@@ -395,6 +410,7 @@ private:
 		const auto metadata = QJsonDocument(QJsonObject{{"version", 2},
 							{"space", space_},
 							{"generation", generation},
+							{"vector_file", QFileInfo(vectorFilePath).fileName()},
 							{"dimension", dimension},
 							{"vector_sha256", QString::fromUtf8(
 								QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex())},
@@ -402,7 +418,7 @@ private:
 					 .toJson(QJsonDocument::Compact);
 		if (metadata.size() > maxBytes)
 			return failWrite("Atomic index write failed.");
-		QSaveFile vectorFile(vectorPath());
+		QSaveFile vectorFile(vectorFilePath);
 		if (!vectorFile.open(QIODevice::WriteOnly) ||
 		    !vectorFile.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner) ||
 		    vectorFile.write(binary) != binary.size() || !vectorFile.commit())
@@ -412,6 +428,11 @@ private:
 		    !metadataFile.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner) ||
 		    metadataFile.write(metadata) != metadata.size() || !metadataFile.commit())
 			return failWrite("Atomic index write failed.");
+		if (!activeVectorPath_.isEmpty() && activeVectorPath_ != vectorFilePath)
+			QFile::remove(activeVectorPath_);
+		if (vectorPath() != vectorFilePath)
+			QFile::remove(vectorPath());
+		activeVectorPath_ = vectorFilePath;
 		error_.clear();
 		return true;
 	}
@@ -485,7 +506,7 @@ private:
 			hits.resize(5);
 		return hits;
 	}
-	QString root_, space_, error_;
+	QString root_, space_, error_, activeVectorPath_;
 	qsizetype dimension_ = 0;
 };
 } // namespace soma

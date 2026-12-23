@@ -67,6 +67,13 @@ int main(int argc, char **argv)
 			}
 			if (mode == 2)
 				body = "data: not-json\n\n";
+			if (mode == 3)
+				body = "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":7,\"completion_tokens\":0},\"timings\":{\"predicted_per_second\":11.0}}\n\n"
+				       "data: [DONE]\n\n";
+			if (mode == 4)
+				body = "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":9}}\n\n"
+				       "data: not-json\n\n"
+				       "data: [DONE]\n\n";
 			socket->write(
 				"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\nConnection: close\r\nContent-Length: " +
 				QByteArray::number(body.size()) + "\r\n\r\n" + body.left(35));
@@ -89,19 +96,39 @@ int main(int argc, char **argv)
 	    costResponse.value("usage").toObject().value("prompt_tokens").toInt() != 12 ||
 	    costResponse.value("timings").toObject().value("predicted_per_second").toDouble() != 20.0)
 		return 2;
+	auto resetRequest = [&] {
+		finished = false;
+		receivedCost = false;
+		costResponse = {};
+		text.clear();
+		error.clear();
+		partial.clear();
+	};
 	mode = 1;
-	finished = false;
-	if (!submit() || !waitFor([&] { return finished; }, 3000) || error.isEmpty() || !text.isEmpty())
+	resetRequest();
+	if (!submit() || !waitFor([&] { return finished; }, 3000) || error.isEmpty() ||
+	    !text.isEmpty() || receivedCost)
 		return 3;
 	mode = 2;
-	finished = false;
-	if (!submit() || !waitFor([&] { return finished; }, 3000) || error.isEmpty())
+	resetRequest();
+	if (!submit() || !waitFor([&] { return finished; }, 3000) || error.isEmpty() || receivedCost)
 		return 4;
-	finished = false;
+	mode = 3;
+	resetRequest();
+	if (!submit() || !waitFor([&] { return finished; }, 3000) || error.isEmpty() ||
+	    !text.isEmpty() || !receivedCost ||
+	    costResponse.value("usage").toObject().value("prompt_tokens").toInt() != 7 ||
+	    costResponse.value("timings").toObject().value("predicted_per_second").toDouble() != 11.0)
+		return 7;
+	mode = 4;
+	resetRequest();
+	if (!submit() || !waitFor([&] { return finished; }, 3000) || error.isEmpty() || receivedCost)
+		return 8;
+	resetRequest();
 	if (!submit())
 		return 5;
 	client.cancel();
 	if (client.busy() || finished)
 		return 6;
-	puts("Streaming: fragmented SSE, thought exclusion, terminal marker, malformed stream and cancellation PASS");
+	puts("Streaming: fragmented SSE, thought exclusion, terminal marker, empty completion cost, malformed stream and cancellation PASS");
 }

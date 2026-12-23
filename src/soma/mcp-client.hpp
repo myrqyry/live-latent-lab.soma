@@ -258,6 +258,7 @@ public:
 				     status_ = r.value("isError").toBool() ? "Server reported tool error."
 									   : "Server returned tool result.";
 				     calling_ = busy_ = false;
+				     changed();
 			     });
 		});
 		return true;

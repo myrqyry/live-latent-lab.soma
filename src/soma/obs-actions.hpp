@@ -987,7 +987,11 @@ public:
 		if (p.op == "set_scene_item_transform") {
 			const auto prior = p.expected.toObject();
 			result.proposal_->expected = requested_transform(prior, p.value.toObject());
-			result.proposal_->value = prior;
+			const auto changes = p.value.toObject();
+			QJsonObject restore;
+			for (auto i = changes.begin(); i != changes.end(); ++i)
+				restore.insert(i.key(), prior.value(i.key()));
+			result.proposal_->value = restore;
 		} else {
 			result.proposal_->expected = p.value;
 			result.proposal_->value = p.expected;
@@ -1265,7 +1269,7 @@ public:
 
 	std::optional<ActionReview> nextInverse() const
 	{
-		return pending() ? steps_.first().inverse() : std::optional<ActionReview>{};
+		return pending() && steps_.size() == 1 ? steps_.first().inverse() : std::optional<ActionReview>{};
 	}
 private:
 	QVector<ActionReview> steps_, guards_;

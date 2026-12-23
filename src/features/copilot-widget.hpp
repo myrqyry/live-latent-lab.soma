@@ -759,7 +759,9 @@ private:
 			confirm_->setEnabled(
 				(confirm_->objectName() == "soma-copilot-save-montage" || review_.pending()) &&
 				runtime_->active() && stamp_ == provider_->stamp());
-		const bool undoAvailable = snapshot_ && runtime_->active() && undo_.available(snapshot_());
+		const bool reviewHasPendingSteps = review_.pending() && review_.remaining() > 1;
+		const bool undoAvailable =
+			!reviewHasPendingSteps && snapshot_ && runtime_->active() && undo_.available(snapshot_());
 		undoButton_->setVisible(undoAvailable);
 		undoButton_->setEnabled(undoAvailable);
 	}
@@ -845,7 +847,7 @@ private:
 			auto inverse = review_.nextInverse();
 			undo_.clear();
 			const auto result = review_.apply(now, change_, current_);
-			if (result == "verified" && inverse)
+			if (result == "verified" && inverse && !review_.pending())
 				undo_.set(std::move(inverse), now);
 			if (result != "verified" || !review_.pending())
 				closeCard(result == "verified" ? "Applied · verified" : result);

@@ -81,8 +81,8 @@ public:
 				if (reply_ != reply)
 					return;
 				const bool parsed = consume(reply);
-				const bool success = parsed && reply->error() == QNetworkReply::NoError && done_ &&
-						     finishedChoice_ && !text_.trimmed().isEmpty();
+				const bool terminated = parsed && !failed_ && done_ && reply->error() == QNetworkReply::NoError;
+				const bool success = terminated && finishedChoice_ && !text_.trimmed().isEmpty();
 				const auto result = success ? text_ : QString{};
 				const auto failure =
 					success ? QString{}
@@ -91,7 +91,7 @@ public:
 									QNetworkRequest::HttpStatusCodeAttribute)
 								       .toInt());
 				const bool publish = success && progress && published_ != text_;
-				if (receipt && success)
+				if (receipt && terminated)
 					receipt(costResponse_, age_.elapsed());
 				reply_.clear();
 				reply->deleteLater();

@@ -67,6 +67,15 @@ bool same_hits(const std::optional<QVector<soma::VectorIndex::Hit>> &a,
 			return false;
 	return true;
 }
+QString vector_path(const QTemporaryDir &storage, const QString &space)
+{
+	QFile metadata(storage.filePath(space + ".json"));
+	if (!metadata.open(QIODevice::ReadOnly))
+		return {};
+	const auto root = QJsonDocument::fromJson(metadata.readAll()).object();
+	const auto name = root.value("vector_file").toString();
+	return storage.filePath(name.isEmpty() ? space + ".vec" : name);
+}
 } // namespace
 
 static int search_equivalence_checks()
@@ -157,7 +166,8 @@ static int vector_v2_checks()
 		if (!index.rows() || index.rows()->size() != 1)
 			return 81;
 		const auto added = index.put("text", "new", "new note", QJsonArray{0., 1., 0.});
-		if (added.isEmpty() || !QFileInfo::exists(storage.filePath(space + ".vec")))
+		const auto vectorFile = vector_path(storage, space);
+		if (added.isEmpty() || vectorFile.isEmpty() || !QFileInfo::exists(vectorFile))
 			return 82;
 		soma::VectorIndex reopened(storage.path(), space);
 		auto rows = reopened.rows();
@@ -180,12 +190,52 @@ static int vector_v2_checks()
 		const auto id = index.put("text", "source", "note", QJsonArray{1., 0.});
 		if (id.isEmpty())
 			return 87;
-		QFile vectors(storage.filePath(space + ".vec"));
+		QFile vectors(vector_path(storage, space));
 		if (!vectors.open(QIODevice::ReadWrite) || vectors.seek(60) == false || vectors.write("X", 1) != 1)
 			return 88;
 		vectors.close();
 		if (index.rows() || !index.put("text", "other", "other", QJsonArray{0., 1.}).isEmpty())
 			return 89;
+	}
+	{
+		QTemporaryDir storage;
+		const QString space(64, '9');
+		soma::VectorIndex index(storage.path(), space);
+		const auto first = index.put("text", "first", "first note", QJsonArray{1., 0.});
+		if (first.isEmpty())
+			return 97;
+		const auto metadataPath = storage.filePath(space + ".json");
+		QFile metadata(metadataPath);
+		if (!metadata.open(QIODevice::ReadOnly))
+			return 98;
+		const auto oldMetadata = metadata.readAll();
+		metadata.close();
+		const auto oldVectorPath = vector_path(storage, space);
+		QFile oldVector(oldVectorPath);
+		if (oldVectorPath.isEmpty() || !oldVector.open(QIODevice::ReadOnly))
+			return 99;
+		const auto oldBytes = oldVector.readAll();
+		oldVector.close();
+		if (index.put("text", "second", "second note", QJsonArray{0., 1.}).isEmpty())
+			return 100;
+		const auto newVectorPath = vector_path(storage, space);
+		if (newVectorPath.isEmpty() || newVectorPath == oldVectorPath)
+			return 101;
+		QFile restoreMetadata(metadataPath);
+		if (!restoreMetadata.open(QIODevice::WriteOnly | QIODevice::Truncate) ||
+		    restoreMetadata.write(oldMetadata) != oldMetadata.size())
+			return 102;
+		restoreMetadata.close();
+		QFile restoreVector(oldVectorPath);
+		if (!restoreVector.open(QIODevice::WriteOnly | QIODevice::Truncate) ||
+		    restoreVector.write(oldBytes) != oldBytes.size())
+			return 103;
+		restoreVector.close();
+		soma::VectorIndex recovered(storage.path(), space);
+		auto rows = recovered.rows();
+		if (!rows || rows->size() != 1 || rows->first().id != first ||
+		    !QFileInfo::exists(newVectorPath))
+			return 104;
 	}
 	{
 		QTemporaryDir storage;

@@ -92,8 +92,9 @@ public:
 		if (stored.error == AtomicJsonError::Symlink)
 			return fail("Workflow storage symlink refused.");
 		if (stored.error != AtomicJsonError::None)
-			return fail(stored.error == AtomicJsonError::TooLarge ? QStringLiteral("Invalid workflows; preserved.")
-												  : QStringLiteral("Cannot read bounded workflows."));
+			return fail(stored.error == AtomicJsonError::TooLarge
+					    ? QStringLiteral("Invalid workflows; preserved.")
+					    : QStringLiteral("Cannot read bounded workflows."));
 		existed_ = stored.existed;
 		if (!existed_) {
 			loaded_ = true;

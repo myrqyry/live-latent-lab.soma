@@ -566,7 +566,7 @@ public:
 		};
 		connect(importCost, &QPushButton::clicked, this, [=] {
 			const auto path = QFileDialog::getOpenFileName(this, "Import measured model receipt", {},
-							       "JSON (*.json)");
+								       "JSON (*.json)");
 			if (path.isEmpty())
 				return;
 			const auto error = runtime_->importCostProfile(path, config());

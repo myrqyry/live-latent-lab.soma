@@ -264,8 +264,8 @@ public:
 		if (!canInteract() || !cb || !LlamaClient::validRequest(port, model, messages, key, maxTokens))
 			return false;
 		retireSuggestion("Suggestion yielded to interactive request.");
-		const bool accepted =
-			llama_.chatMessages(port, model, messages, withNotifications(std::move(cb)), key, maxTokens, jsonObject);
+		const bool accepted = llama_.chatMessages(port, model, messages, withNotifications(std::move(cb)), key,
+							  maxTokens, jsonObject);
 		if (accepted) {
 			++chatRevision_;
 			notifyChanged();
@@ -420,13 +420,19 @@ public:
 					result->id = index.put(mime, source, note, vector);
 					result->error = index.error();
 				},
-				[this, space, rev, binding, cb = std::move(cb), result](bool current, QString error) mutable {
-					if (!current || embedding_.revision() != rev || localIndex_.identity() != space ||
-				    localIndex_.bindingRevision() != binding) {
-						cb({}, error.isEmpty() ? QStringLiteral("Embedding space changed; nothing stored.") : error);
+				[this, space, rev, binding, cb = std::move(cb), result](bool current,
+											QString error) mutable {
+					if (!current || embedding_.revision() != rev ||
+					    localIndex_.identity() != space ||
+					    localIndex_.bindingRevision() != binding) {
+						cb({},
+						   error.isEmpty()
+							   ? QStringLiteral("Embedding space changed; nothing stored.")
+							   : error);
 						return;
 					}
-					cb(result->id.isEmpty() ? QJsonObject{} : QJsonObject{{"id", result->id}, {"space", space}},
+					cb(result->id.isEmpty() ? QJsonObject{}
+								: QJsonObject{{"id", result->id}, {"space", space}},
 					   result->id.isEmpty() ? result->error : QString{});
 				});
 		};
@@ -442,7 +448,7 @@ public:
 		    query.contains(QChar(0)))
 			return false;
 		return embedManaged(query, [this, space, rev, binding, query, cb = std::move(cb)](QJsonObject r,
-											   QString error) {
+												  QString error) {
 			if (!error.isEmpty()) {
 				cb({}, error);
 				return;
@@ -457,10 +463,15 @@ public:
 					result->hits = index.search(vector, query);
 					result->error = index.error();
 				},
-				[this, space, rev, binding, cb = std::move(cb), result](bool current, QString error) mutable {
-					if (!current || embedding_.revision() != rev || localIndex_.identity() != space ||
+				[this, space, rev, binding, cb = std::move(cb), result](bool current,
+											QString error) mutable {
+					if (!current || embedding_.revision() != rev ||
+					    localIndex_.identity() != space ||
 					    localIndex_.bindingRevision() != binding) {
-						cb({}, error.isEmpty() ? QStringLiteral("Embedding space changed; query discarded.") : error);
+						cb({},
+						   error.isEmpty()
+							   ? QStringLiteral("Embedding space changed; query discarded.")
+							   : error);
 						return;
 					}
 					if (!result->hits) {
@@ -470,13 +481,15 @@ public:
 					QJsonArray data;
 					for (const auto &h : *result->hits)
 						data.append(QJsonObject{{"id", h.id},
-							{"mime", h.mime},
-							{"source", h.source},
-							{"note", h.note},
-							{"created", h.created},
-							{"score", h.score},
-							{"cosine_score", h.cosineScore}});
-					cb(QJsonObject{{"data", data}, {"space", space}, {"binding_revision", QString::number(binding)}},
+									{"mime", h.mime},
+									{"source", h.source},
+									{"note", h.note},
+									{"created", h.created},
+									{"score", h.score},
+									{"cosine_score", h.cosineScore}});
+					cb(QJsonObject{{"data", data},
+						       {"space", space},
+						       {"binding_revision", QString::number(binding)}},
 					   {});
 				});
 		});
@@ -507,8 +520,7 @@ public:
 		const auto cost = lastManagedCost();
 		if (!cost)
 			return {};
-		QString line =
-			QString("Last completed text request: %1 ms end-to-end").arg(cost->elapsedMs);
+		QString line = QString("Last completed text request: %1 ms end-to-end").arg(cost->elapsedMs);
 		if (cost->promptTokens)
 			line += QString(" · %1 input tokens").arg(*cost->promptTokens);
 		if (cost->completionTokens)
@@ -553,8 +565,8 @@ public:
 			return false;
 		retireSuggestion("Suggestion yielded to interactive action proposal.");
 		const bool accepted = llama_.chatActionTools(target.port, target.model, prompt, tools, multi,
-							     withNotifications(std::move(completion)), target.key, maxTokens,
-							     conversational, history, std::move(readSense),
+							     withNotifications(std::move(completion)), target.key,
+							     maxTokens, conversational, history, std::move(readSense),
 							     searchProgram);
 		if (accepted) {
 			++chatRevision_;
@@ -609,7 +621,8 @@ public:
 			return false;
 		retireSuggestion("Suggestion yielded to interactive image request.");
 		const bool accepted = llama_.chatMediaBatch(target.port, target.model, prompt, media,
-							    withNotifications(std::move(completion)), target.key, maxTokens, true);
+							    withNotifications(std::move(completion)), target.key,
+							    maxTokens, true);
 		if (accepted) {
 			++chatRevision_;
 			notifyChanged();
@@ -658,8 +671,8 @@ public:
 		if (!canInteract() || !completion || !StreamClient::validRequest(port, model, prompt, key, maxTokens))
 			return false;
 		retireSuggestion("Suggestion yielded to interactive stream.");
-		const bool accepted =
-			stream_.chat(port, model, prompt, std::move(progress), withNotifications(std::move(completion)), key, maxTokens);
+		const bool accepted = stream_.chat(port, model, prompt, std::move(progress),
+						   withNotifications(std::move(completion)), key, maxTokens);
 		if (accepted) {
 			++chatRevision_;
 			notifyChanged();

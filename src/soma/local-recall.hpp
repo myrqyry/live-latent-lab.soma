@@ -25,8 +25,8 @@ public:
 			const auto id = h.value("id").toString();
 			if (!score.isDouble() || !std::isfinite(score.toDouble()) || score.toDouble() < -1 ||
 			    score.toDouble() > 1 || (cosine.isUndefined() ? false : !cosine.isDouble()) ||
-			    (cosine.isDouble() && (!std::isfinite(cosine.toDouble()) || cosine.toDouble() < -1 ||
-			                           cosine.toDouble() > 1)) ||
+			    (cosine.isDouble() &&
+			     (!std::isfinite(cosine.toDouble()) || cosine.toDouble() < -1 || cosine.toDouble() > 1)) ||
 			    id.isEmpty() ||
 			    std::any_of(review.rows_.begin(), review.rows_.end(),
 					[&](const QJsonValue &n) { return n.toObject().value("id") == id; }))

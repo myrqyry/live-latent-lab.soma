@@ -39,8 +39,9 @@ public:
 		if (stored.error == AtomicJsonError::Symlink)
 			return fail("Agent storage symlink refused.");
 		if (stored.error != AtomicJsonError::None)
-			return fail(stored.error == AtomicJsonError::TooLarge ? QStringLiteral("Invalid agent file; preserved.")
-													  : QStringLiteral("Cannot read bounded agent file."));
+			return fail(stored.error == AtomicJsonError::TooLarge
+					    ? QStringLiteral("Invalid agent file; preserved.")
+					    : QStringLiteral("Cannot read bounded agent file."));
 		existed_ = stored.existed;
 		if (!existed_) {
 			snapshot_.clear();

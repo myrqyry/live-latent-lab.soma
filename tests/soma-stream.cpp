@@ -86,7 +86,7 @@ int main(int argc, char **argv)
 	const auto port = server.serverPort();
 	auto submit = [&] {
 		return client.chat(port, "fixture", "hello", progress, complete, "fixture", 256,
-				           [&](QJsonObject response, qint64) {
+				   [&](QJsonObject response, qint64) {
 					   costResponse = response;
 					   receivedCost = true;
 				   });
@@ -106,8 +106,7 @@ int main(int argc, char **argv)
 	};
 	mode = 1;
 	resetRequest();
-	if (!submit() || !waitFor([&] { return finished; }, 3000) || error.isEmpty() ||
-	    !text.isEmpty() || receivedCost)
+	if (!submit() || !waitFor([&] { return finished; }, 3000) || error.isEmpty() || !text.isEmpty() || receivedCost)
 		return 3;
 	mode = 2;
 	resetRequest();
@@ -115,9 +114,8 @@ int main(int argc, char **argv)
 		return 4;
 	mode = 3;
 	resetRequest();
-	if (!submit() || !waitFor([&] { return finished; }, 3000) || error.isEmpty() ||
-	    !text.isEmpty() || !receivedCost ||
-	    costResponse.value("usage").toObject().value("prompt_tokens").toInt() != 7 ||
+	if (!submit() || !waitFor([&] { return finished; }, 3000) || error.isEmpty() || !text.isEmpty() ||
+	    !receivedCost || costResponse.value("usage").toObject().value("prompt_tokens").toInt() != 7 ||
 	    costResponse.value("timings").toObject().value("predicted_per_second").toDouble() != 11.0)
 		return 7;
 	mode = 4;

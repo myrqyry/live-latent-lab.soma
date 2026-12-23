@@ -129,8 +129,9 @@ public:
 		if (stored.error == AtomicJsonError::Symlink)
 			return fail("Profile storage symlink refused.");
 		if (stored.error != AtomicJsonError::None)
-			return fail(stored.error == AtomicJsonError::TooLarge ? QStringLiteral("Profile file exceeds limit.")
-													  : QStringLiteral("Cannot read bounded profile file."));
+			return fail(stored.error == AtomicJsonError::TooLarge
+					    ? QStringLiteral("Profile file exceeds limit.")
+					    : QStringLiteral("Cannot read bounded profile file."));
 		existed_ = stored.existed;
 		if (!existed_) {
 			rows_.clear();

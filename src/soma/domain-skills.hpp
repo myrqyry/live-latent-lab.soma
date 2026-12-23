@@ -113,8 +113,9 @@ public:
 		if (stored.error == AtomicJsonError::Symlink)
 			return fail("Skill settings symlink refused.");
 		if (stored.error != AtomicJsonError::None)
-			return fail(stored.error == AtomicJsonError::TooLarge ? QStringLiteral("Invalid skill settings; preserved.")
-													  : QStringLiteral("Cannot read bounded skill settings."));
+			return fail(stored.error == AtomicJsonError::TooLarge
+					    ? QStringLiteral("Invalid skill settings; preserved.")
+					    : QStringLiteral("Cannot read bounded skill settings."));
 		existed_ = stored.existed;
 		if (!existed_) {
 			rows_ = next;

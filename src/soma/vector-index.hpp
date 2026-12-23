@@ -48,7 +48,8 @@ public:
 			std::move(source),
 			std::move(note),
 			QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs),
-			std::move(v), {}};
+			std::move(v),
+			{}};
 		if (!validRow(row) || !pack(row.vector, row.packed)) {
 			error_ = "Invalid note, provenance or embedding.";
 			return {};
@@ -257,8 +258,13 @@ private:
 		QVector<Row> out;
 		for (const auto v : root.value("rows").toArray()) {
 			auto o = v.toObject();
-			Row r{o.value("id").toString(),   o.value("mime").toString(),    o.value("source").toString(),
-			      o.value("note").toString(), o.value("created").toString(), o.value("vector").toArray(), {}};
+			Row r{o.value("id").toString(),
+			      o.value("mime").toString(),
+			      o.value("source").toString(),
+			      o.value("note").toString(),
+			      o.value("created").toString(),
+			      o.value("vector").toArray(),
+			      {}};
 			if (!validRow(r) || (!out.isEmpty() && out.first().vector.size() != r.vector.size()) ||
 			    std::any_of(out.begin(), out.end(), [&](const Row &n) { return n.id == r.id; }))
 				return failRead("Invalid index row; preserved.");
@@ -277,16 +283,15 @@ private:
 		const auto vectorFileValue = root.value("vector_file");
 		const auto vectorFileName = vectorFileValue.toString();
 		const auto expectedVectorFile = space_ + "." + generation + ".vec";
-		if (root.value("version") != 2 || root.value("space") != space_ ||
-		    QUuid(generation).isNull() || QUuid(generation).toString(QUuid::WithoutBraces) != generation ||
-		    dimension < 0 || dimension > maxDimensions || !rowsValue.isArray() ||
-		    rowsValue.toArray().size() > maxRecords || (dimension == 0 && !rowsValue.toArray().isEmpty()) ||
-		    checksum.size() != 64 ||
+		if (root.value("version") != 2 || root.value("space") != space_ || QUuid(generation).isNull() ||
+		    QUuid(generation).toString(QUuid::WithoutBraces) != generation || dimension < 0 ||
+		    dimension > maxDimensions || !rowsValue.isArray() || rowsValue.toArray().size() > maxRecords ||
+		    (dimension == 0 && !rowsValue.toArray().isEmpty()) || checksum.size() != 64 ||
 		    (!vectorFileValue.isUndefined() &&
 		     (!vectorFileValue.isString() || vectorFileName != expectedVectorFile)))
 			return failRead("Invalid index; preserved.");
-		const auto vectorFilePath = vectorFileValue.isUndefined() ? vectorPath() :
-																 QDir(root_).filePath(vectorFileName);
+		const auto vectorFilePath = vectorFileValue.isUndefined() ? vectorPath()
+									  : QDir(root_).filePath(vectorFileName);
 		QFileInfo vectorInfo(vectorFilePath);
 		if (vectorInfo.isSymLink())
 			return failRead("Index symlink refused.");
@@ -301,9 +306,9 @@ private:
 		quint32 count = 0, storedDimension = 0;
 		quint64 payloadBytes = 0;
 		if (!read32(bytes, cursor, count) || !read32(bytes, cursor, storedDimension) ||
-		    !read64(bytes, cursor, payloadBytes) || cursor != headerBytes || count != quint32(rowsValue.toArray().size()) ||
-		    storedDimension != quint32(dimension) || payloadBytes > quint64(maxVectorBytes) ||
-		    bytes.size() != headerBytes + qsizetype(payloadBytes))
+		    !read64(bytes, cursor, payloadBytes) || cursor != headerBytes ||
+		    count != quint32(rowsValue.toArray().size()) || storedDimension != quint32(dimension) ||
+		    payloadBytes > quint64(maxVectorBytes) || bytes.size() != headerBytes + qsizetype(payloadBytes))
 			return failRead("Invalid index; preserved.");
 		const auto payload = bytes.mid(headerBytes);
 		if (QCryptographicHash::hash(payload, QCryptographicHash::Sha256).toHex() != checksum.toUtf8())
@@ -312,8 +317,13 @@ private:
 		qsizetype expectedOffset = 0;
 		for (const auto v : rowsValue.toArray()) {
 			const auto o = v.toObject();
-			Row r{o.value("id").toString(),   o.value("mime").toString(),    o.value("source").toString(),
-			      o.value("note").toString(), o.value("created").toString(), {}, {}};
+			Row r{o.value("id").toString(),
+			      o.value("mime").toString(),
+			      o.value("source").toString(),
+			      o.value("note").toString(),
+			      o.value("created").toString(),
+			      {},
+			      {}};
 			const double offset = o.value("offset").toDouble(-1);
 			const int dim = o.value("dim").toInt(-1);
 			if (o.size() != 7 || !validRowMetadata(r) || dim != dimension || offset != expectedOffset ||
@@ -376,8 +386,7 @@ private:
 		for (auto &row : packedRows)
 			if (row.packed.isEmpty() && !pack(row.vector, row.packed))
 				return failWrite("Invalid index row; preserved.");
-		if (rows.size() > maxRecords || dimension > maxDimensions ||
-		    (!rows.isEmpty() && dimension <= 0) ||
+		if (rows.size() > maxRecords || dimension > maxDimensions || (!rows.isEmpty() && dimension <= 0) ||
 		    std::any_of(packedRows.begin(), packedRows.end(), [&](const Row &r) {
 			    return !validRow(r) || r.vector.size() != dimension || r.packed.size() != dimension;
 		    }))
@@ -399,23 +408,27 @@ private:
 		qsizetype offset = 0;
 		for (const auto &row : packedRows) {
 			metadataRows.append(QJsonObject{{"id", row.id},
-						{"mime", row.mime},
-						{"source", row.source},
-						{"note", row.note},
-						{"created", row.created},
-						{"offset", double(offset)},
-						{"dim", dimension}});
+							{"mime", row.mime},
+							{"source", row.source},
+							{"note", row.note},
+							{"created", row.created},
+							{"offset", double(offset)},
+							{"dim", dimension}});
 			offset += dimension * sizeof(float);
 		}
-		const auto metadata = QJsonDocument(QJsonObject{{"version", 2},
-							{"space", space_},
-							{"generation", generation},
-							{"vector_file", QFileInfo(vectorFilePath).fileName()},
-							{"dimension", dimension},
-							{"vector_sha256", QString::fromUtf8(
-								QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex())},
-							{"rows", metadataRows}})
-					 .toJson(QJsonDocument::Compact);
+		const auto metadata =
+			QJsonDocument(
+				QJsonObject{
+					{"version", 2},
+					{"space", space_},
+					{"generation", generation},
+					{"vector_file", QFileInfo(vectorFilePath).fileName()},
+					{"dimension", dimension},
+					{"vector_sha256",
+					 QString::fromUtf8(
+						 QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex())},
+					{"rows", metadataRows}})
+				.toJson(QJsonDocument::Compact);
 		if (metadata.size() > maxBytes)
 			return failWrite("Atomic index write failed.");
 		QSaveFile vectorFile(vectorFilePath);

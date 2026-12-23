@@ -159,7 +159,7 @@ static int vector_v2_checks()
 		QFile legacy(storage.filePath(space + ".json"));
 		if (!legacy.open(QIODevice::WriteOnly) ||
 		    legacy.write(QJsonDocument(QJsonObject{{"version", 1}, {"space", space}, {"rows", QJsonArray{row}}})
-				     .toJson(QJsonDocument::Compact)) <= 0)
+					 .toJson(QJsonDocument::Compact)) <= 0)
 			return 80;
 		legacy.close();
 		soma::VectorIndex index(storage.path(), space);
@@ -177,7 +177,8 @@ static int vector_v2_checks()
 		if (!metadata.open(QIODevice::ReadOnly))
 			return 84;
 		const auto root = QJsonDocument::fromJson(metadata.readAll()).object();
-		if (root.value("version").toInt() != 2 || root.value("rows").toArray().first().toObject().contains("vector"))
+		if (root.value("version").toInt() != 2 ||
+		    root.value("rows").toArray().first().toObject().contains("vector"))
 			return 85;
 		auto hits = reopened.search(QJsonArray{1., 0., 0.});
 		if (!hits || hits->size() != 2 || hits->first().id != id)
@@ -233,8 +234,7 @@ static int vector_v2_checks()
 		restoreVector.close();
 		soma::VectorIndex recovered(storage.path(), space);
 		auto rows = recovered.rows();
-		if (!rows || rows->size() != 1 || rows->first().id != first ||
-		    !QFileInfo::exists(newVectorPath))
+		if (!rows || rows->size() != 1 || rows->first().id != first || !QFileInfo::exists(newVectorPath))
 			return 104;
 	}
 	{
@@ -276,8 +276,8 @@ static int vector_v2_checks()
 		const QJsonArray query{1., 0.};
 		auto cosine = index.search(query);
 		auto hybrid = index.search(query, "HAZELQUARTZ");
-		if (!cosine || !hybrid || cosine->first().note != "generic" || hybrid->first().note != "HAZELQUARTZ codename" ||
-		    hybrid->first().cosineScore <= 0)
+		if (!cosine || !hybrid || cosine->first().note != "generic" ||
+		    hybrid->first().note != "HAZELQUARTZ codename" || hybrid->first().cosineScore <= 0)
 			return 95;
 	}
 	return 0;

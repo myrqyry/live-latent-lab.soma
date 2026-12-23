@@ -6,8 +6,7 @@
 namespace soma {
 inline QString redact_secrets(QString text)
 {
-	static const QRegularExpression bearer(
-		R"((?i)\bBearer\s+[^\s,;]+)");
+	static const QRegularExpression bearer(R"((?i)\bBearer\s+[^\s,;]+)");
 	static const QRegularExpression assignment(
 		R"((?i)\b(api[_-]?key|access[_-]?token|auth(?:orization)?|ticket(?:[_-]?id)?)(\b)\s*[:=]\s*["']?[^\s,"']+["']?)");
 	text.replace(bearer, QStringLiteral("Bearer [redacted]"));

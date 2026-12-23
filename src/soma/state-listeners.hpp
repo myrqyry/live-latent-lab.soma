@@ -30,7 +30,7 @@ public:
 		const auto snapshot = rows_;
 		for (const auto &row : snapshot) {
 			const bool present = std::any_of(rows_.begin(), rows_.end(),
-							         [&](const Entry &current) { return current.id == row.id; });
+							 [&](const Entry &current) { return current.id == row.id; });
 			if (present && row.callback)
 				row.callback();
 		}

@@ -81,14 +81,15 @@ public:
 				if (reply_ != reply)
 					return;
 				const bool parsed = consume(reply);
-				const bool terminated = parsed && !failed_ && done_ && reply->error() == QNetworkReply::NoError;
+				const bool terminated = parsed && !failed_ && done_ &&
+							reply->error() == QNetworkReply::NoError;
 				const bool success = terminated && finishedChoice_ && !text_.trimmed().isEmpty();
 				const auto result = success ? text_ : QString{};
 				const auto failure =
 					success ? QString{}
 						: QStringLiteral("Incomplete or invalid local stream (HTTP %1)")
 							  .arg(reply->attribute(
-									QNetworkRequest::HttpStatusCodeAttribute)
+									    QNetworkRequest::HttpStatusCodeAttribute)
 								       .toInt());
 				const bool publish = success && progress && published_ != text_;
 				if (receipt && terminated)

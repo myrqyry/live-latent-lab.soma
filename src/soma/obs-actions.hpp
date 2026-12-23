@@ -999,6 +999,7 @@ public:
 		result.age_.start();
 		return result;
 	}
+
 private:
 	struct Proposal {
 		QString op, uuid, name;
@@ -1271,6 +1272,7 @@ public:
 	{
 		return pending() && steps_.size() == 1 ? steps_.first().inverse() : std::optional<ActionReview>{};
 	}
+
 private:
 	QVector<ActionReview> steps_, guards_;
 	QString collection_;

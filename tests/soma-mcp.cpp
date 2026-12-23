@@ -193,13 +193,12 @@ int main(int argc, char **argv)
 		if (!client.busy() && client.result().contains("notification-echo"))
 			callNotification = true;
 	});
-	const bool callStarted =
-		client.call(tool, QJsonObject{{"text", "notification-echo"}}) && !client.call(tool, {});
+	const bool callStarted = client.call(tool, QJsonObject{{"text", "notification-echo"}}) &&
+				 !client.call(tool, {});
 	const bool callFinished = waitFor([&] { return !client.busy() && callNotification; });
 	client.listeners().remove(callListener);
-	if (!callStarted || !callFinished || calls != 1 ||
-	    !client.result().contains("notification-echo") || !client.ready() ||
-	    client.readableResult() != "notification-echo")
+	if (!callStarted || !callFinished || calls != 1 || !client.result().contains("notification-echo") ||
+	    !client.ready() || client.readableResult() != "notification-echo")
 		return 6;
 	mode = 2;
 	if (!client.call(tool, QJsonObject{{"text", "error result"}}) || !waitFor([&] { return !client.busy(); }) ||

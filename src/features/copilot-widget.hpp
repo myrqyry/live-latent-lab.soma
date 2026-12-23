@@ -128,8 +128,9 @@ public:
 			if (!snapshot_ || !runtime_->active())
 				return;
 			const auto result = undo_.apply(snapshot_());
-			bubble("Soma", result == "verified" ? "Last action undone and verified."
-										: "Undo is no longer current; manual changes were preserved.");
+			bubble("Soma", result == "verified"
+					       ? "Last action undone and verified."
+					       : "Undo is no longer current; manual changes were preserved.");
 			sync();
 		});
 		layout->addLayout(header);
@@ -760,8 +761,8 @@ private:
 				(confirm_->objectName() == "soma-copilot-save-montage" || review_.pending()) &&
 				runtime_->active() && stamp_ == provider_->stamp());
 		const bool reviewHasPendingSteps = review_.pending() && review_.remaining() > 1;
-		const bool undoAvailable =
-			!reviewHasPendingSteps && snapshot_ && runtime_->active() && undo_.available(snapshot_());
+		const bool undoAvailable = !reviewHasPendingSteps && snapshot_ && runtime_->active() &&
+					   undo_.available(snapshot_());
 		undoButton_->setVisible(undoAvailable);
 		undoButton_->setEnabled(undoAvailable);
 	}

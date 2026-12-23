@@ -230,7 +230,7 @@ public:
 	void disarmRule(const QString &trigger)
 	{
 		rules_.erase(std::remove_if(rules_.begin(), rules_.end(),
-				    [&](const Rule &rule) { return rule.trigger == trigger; }),
+					    [&](const Rule &rule) { return rule.trigger == trigger; }),
 			     rules_.end());
 		if (rules_.isEmpty())
 			revision_ = 0;
@@ -286,12 +286,14 @@ private:
 	void prune()
 	{
 		QString inactiveStatus;
-		rules_.erase(std::remove_if(rules_.begin(), rules_.end(), [&](const Rule &rule) {
-				if (rule.automation.armed())
-					return false;
-				inactiveStatus = rule.automation.status();
-				return true;
-		}), rules_.end());
+		rules_.erase(std::remove_if(rules_.begin(), rules_.end(),
+					    [&](const Rule &rule) {
+						    if (rule.automation.armed())
+							    return false;
+						    inactiveStatus = rule.automation.status();
+						    return true;
+					    }),
+			     rules_.end());
 		if (rules_.isEmpty()) {
 			revision_ = 0;
 			if (!inactiveStatus.isEmpty())

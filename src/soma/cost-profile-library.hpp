@@ -169,8 +169,7 @@ private:
 		QSaveFile file(path_);
 		if (bytes.size() > maxBytes || !file.open(QIODevice::WriteOnly) ||
 		    !file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner) ||
-		    file.write(bytes) != bytes.size() ||
-		    !file.commit())
+		    file.write(bytes) != bytes.size() || !file.commit())
 			return "Could not save calibration library.";
 		return {};
 	}

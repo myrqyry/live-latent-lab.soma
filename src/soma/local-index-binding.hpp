@@ -73,7 +73,7 @@ public:
 		if (closed_ || indexWorker_ || !usable() || !operation || !completion) {
 			if (completion)
 				completion(false, closed_ ? QStringLiteral("Local index is shut down.")
-												: QStringLiteral("Local index is busy or unavailable."));
+							  : QStringLiteral("Local index is busy or unavailable."));
 			return false;
 		}
 		const auto root = root_, space = space_;
@@ -91,8 +91,12 @@ public:
 				indexWorker_ = nullptr;
 				finished->wait();
 				delete finished;
-				const bool current = !closed_ && bindingRevision_ == binding && revision_ == revision && usable();
-				completion(current, current ? QString{} : QStringLiteral("Embedding space changed; index result discarded."));
+				const bool current = !closed_ && bindingRevision_ == binding && revision_ == revision &&
+						     usable();
+				completion(
+					current,
+					current ? QString{}
+						: QStringLiteral("Embedding space changed; index result discarded."));
 				listeners_.notify();
 			});
 		indexWorker_->start();

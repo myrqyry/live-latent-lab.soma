@@ -588,8 +588,8 @@ int main(int argc, char **argv)
 		multiSnapshot.collection = "multi-undo";
 		soma::WorkflowReview multi;
 		if (!multi.prepare(
-				R"([{"op":"set_input_mute","target":"a1","value":true},{"op":"set_input_volume","target":"a1","value":0.25}])",
-				multiSnapshot, true) ||
+			    R"([{"op":"set_input_mute","target":"a1","value":true},{"op":"set_input_volume","target":"a1","value":0.25}])",
+			    multiSnapshot, true) ||
 		    multi.remaining() != 2 || multi.nextInverse())
 			SOMA_TEST_FAIL(251);
 		if (multi.apply(multiSnapshot) != "verified" || multi.remaining() != 1 || !multi.pending())
@@ -901,8 +901,8 @@ int main(int argc, char **argv)
 	if (!transformUndo.prepare(cropAction(R"({"x":400,"y":300})"), inverseLayout))
 		SOMA_TEST_FAIL(109);
 	const auto transformInverse = transformUndo.inverse();
-	const auto inverseValue =
-		transformInverse ? transformInverse->recipe().value("value").toObject() : QJsonObject{};
+	const auto inverseValue = transformInverse ? transformInverse->recipe().value("value").toObject()
+						   : QJsonObject{};
 	if (!transformInverse || inverseValue.size() != 2 ||
 	    inverseValue.value("x") != inverseLayout.items[0].transform.value("x") ||
 	    inverseValue.value("y") != inverseLayout.items[0].transform.value("y") ||

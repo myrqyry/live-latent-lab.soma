@@ -188,7 +188,7 @@ public:
 			if (!guard->runtime_->active() && (guard->client_.ready() || guard->client_.busy()))
 				guard->reset();
 			else
-			guard->sync();
+				guard->sync();
 		});
 		sync();
 	}

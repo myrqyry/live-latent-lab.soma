@@ -282,8 +282,9 @@ public:
 				return;
 			const auto result = undo_.apply(snapshot_());
 			receipts_->appendPlainText("Undo: " + result);
-			status_->setText(result == "verified" ? "Last action undone and verified."
-										     : "Undo is no longer current; manual changes were preserved.");
+			status_->setText(result == "verified"
+						 ? "Last action undone and verified."
+						 : "Undo is no longer current; manual changes were preserved.");
 			sync();
 		});
 		auto *discard = new QPushButton("Discard proposal", this);
@@ -483,8 +484,9 @@ private:
 		const QSignalBlocker ruleBlocker(automationRules_);
 		automationRules_->clear();
 		for (const auto &rule : automation_.ruleStatuses())
-			automationRules_->addItem(soma::review_label(rule.workflowName) + " → " + soma::review_label(rule.triggerName),
-							  rule.trigger);
+			automationRules_->addItem(soma::review_label(rule.workflowName) + " → " +
+							  soma::review_label(rule.triggerName),
+						  rule.trigger);
 		const int ruleIndex = automationRules_->findData(selectedRule);
 		automationRules_->setCurrentIndex(ruleIndex < 0 ? 0 : ruleIndex);
 		disarmRule_->setEnabled(automationRules_->count() > 0);
@@ -737,11 +739,11 @@ private:
 		apply_->setText(review_.remaining() > 1 ? "Confirm next step" : "Confirm and apply");
 		apply_->setEnabled(runtime_->active() && reviewValid() && review_.pending());
 		const bool reviewHasPendingSteps = review_.pending() && review_.remaining() > 1;
-		const bool undoAvailable =
-			!reviewHasPendingSteps && snapshot_ && runtime_->active() && undo_.available(snapshot_());
+		const bool undoAvailable = !reviewHasPendingSteps && snapshot_ && runtime_->active() &&
+					   undo_.available(snapshot_());
 		undoButton_->setEnabled(undoAvailable);
 		undoButton_->setToolTip(undoAvailable ? "Restore the prior value with live readback verification."
-								      : "No current reversible action is available for Undo.");
+						      : "No current reversible action is available for Undo.");
 		const auto remaining = reviewValid() ? review_.remainingMs() : 0;
 		const auto contextRemaining = preparedValid() ? preparedLifetime_ - preparedAge_.elapsed() : 0;
 		countdown_->setText(

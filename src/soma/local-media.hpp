@@ -42,10 +42,11 @@ struct LocalMedia {
 // Runtime declarations are not semantic qualification. Missing metadata
 // preserves the legacy explicit projector path; explicit negatives block.
 struct MediaCapabilities {
-	bool known = false, image = false, audio = false, video = false;
+	bool known = false, image = false, audio = false, video = false, speech = false;
 	static MediaCapabilities fromModel(const QJsonObject &model)
 	{
-		const auto value = model.value("architecture").toObject().value("input_modalities");
+		const auto architecture = model.value("architecture").toObject();
+		const auto value = architecture.value("input_modalities");
 		if (!value.isArray())
 			return {};
 		auto rows = value.toArray();
@@ -63,6 +64,16 @@ struct MediaCapabilities {
 			c.video |= s == "video";
 		}
 		c.known = text;
+		// Speech is an explicit output declaration; audio input is insufficient.
+		const auto output = architecture.value("output_modalities");
+		if (output.isArray() && !output.toArray().isEmpty() && output.toArray().size() <= 32) {
+			bool valid = true, speech = false;
+			for (const auto v : output.toArray()) {
+				valid &= v.isString() && v.toString().size() <= 64;
+				speech |= v.toString() == "audio";
+			}
+			c.speech = valid && speech;
+		}
 		return c.known ? c : MediaCapabilities{};
 	}
 	bool permits(const QString &mime) const
@@ -76,7 +87,7 @@ struct MediaCapabilities {
 		if (!known)
 			return "media capabilities unreported";
 		return QString("runtime declares: text") + (image ? ", image" : "") + (audio ? ", audio" : "") +
-		       (video ? ", video" : "");
+		       (video ? ", video" : "") + (speech ? "; speech output" : "");
 	}
 };
 // At most four items, total raw budget 180000 bytes, stable ordering

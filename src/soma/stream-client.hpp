@@ -1,4 +1,5 @@
 #pragma once
+#include "request-cost.hpp"
 #include <QElapsedTimer>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -20,7 +21,7 @@ class StreamClient final : public QObject {
 public:
 	using Progress = std::function<void(QString)>;
 	using Completion = std::function<void(QString, QString)>;
-	using CostReceipt = std::function<void(QJsonObject, qint64)>;
+	using CostReceipt = soma::CostReceipt;
 	StreamClient() { network_.setProxy(QNetworkProxy::NoProxy); }
 	~StreamClient() override { cancel(); }
 	bool busy() const { return !reply_.isNull(); }
@@ -49,7 +50,6 @@ public:
 			return false;
 		reset();
 		const auto epoch = ++epoch_;
-		age_.start();
 		QNetworkRequest request(QUrl(QStringLiteral("http://127.0.0.1:%1/v1/chat/completions").arg(port)));
 		request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
 		request.setRawHeader("Accept", "text/event-stream");
@@ -60,8 +60,11 @@ public:
 		QJsonObject body{{"model", model},
 				 {"messages", QJsonArray{QJsonObject{{"role", "user"}, {"content", prompt}}}},
 				 {"max_tokens", maxTokens},
-				 {"stream", true},
-				 {"stream_options", QJsonObject{{"include_usage", true}}}};
+				 {"stream", true}};
+		if (receipt)
+			body["stream_options"] = QJsonObject{{"include_usage", true}};
+		QElapsedTimer age;
+		age.start();
 		auto *reply = network_.post(request, QJsonDocument(body).toJson(QJsonDocument::Compact));
 		reply_ = reply;
 		reply->setReadBufferSize(65536);
@@ -82,8 +85,8 @@ public:
 			}
 		});
 		connect(reply, &QNetworkReply::finished, this,
-			[this, reply, progress, epoch, completion = std::move(completion),
-			 receipt = std::move(receipt)] {
+			[this, reply, progress, epoch, completion = std::move(completion), receipt = std::move(receipt),
+			 age] {
 				if (epoch != epoch_ || reply_ != reply)
 					return;
 				const bool parsed = consume(reply);
@@ -98,17 +101,17 @@ public:
 									    QNetworkRequest::HttpStatusCodeAttribute)
 								       .toInt());
 				const bool publish = success && progress && published_ != text_;
-				const auto cost = costResponse_;
-				const auto elapsed = age_.elapsed();
+				const auto cost = terminated && receipt
+							  ? std::optional<RequestCost>(
+								    measure_request_cost(costFields_, age.elapsed()))
+							  : std::nullopt;
 				reply_.clear();
 				reply->deleteLater();
 				reset();
-				// External callbacks can reenter cancel/chat or destroy this
-				// client. Retire the old state before calling out and fence
-				// every remaining callback against that request's epoch.
+				// Callbacks can cancel, replace or destroy this client.
 				const QPointer<StreamClient> guard(this);
-				if (receipt && terminated)
-					receipt(cost, elapsed);
+				if (cost)
+					receipt(*cost);
 				if (!guard || guard->epoch_ != epoch)
 					return;
 				if (publish)
@@ -188,16 +191,15 @@ private:
 		const auto object = doc.object();
 		if (error.error != QJsonParseError::NoError || !doc.isObject() || object.contains("error"))
 			return false;
-		if (object.contains("usage") || object.contains("timings")) {
-			for (auto i = object.begin(); i != object.end(); ++i)
-				if (i.key() == "usage" || i.key() == "timings")
-					costResponse_.insert(i.key(), i.value());
+		const auto choicesValue = object.value("choices");
+		if (!choicesValue.isArray() && !(choicesValue.isUndefined() && (object.value("usage").isObject() ||
+										object.value("timings").isObject())))
+			return false;
+		const auto choices = choicesValue.toArray();
+		if (choices.isEmpty()) {
+			captureCost(object);
+			return true; // optional usage-only event, including empty completion
 		}
-		if (!object.value("choices").isArray())
-			return object.contains("usage") || object.contains("timings");
-		const auto choices = object.value("choices").toArray();
-		if (choices.isEmpty())
-			return true;
 		if (choices.size() != 1 || !choices.first().isObject() || finishedChoice_)
 			return false;
 		const auto choice = choices.first().toObject();
@@ -206,6 +208,7 @@ private:
 			if (reason.toString() != "stop" && reason.toString() != "length")
 				return false;
 			finishedChoice_ = true;
+			captureCost(doc.object());
 		}
 		const auto delta = choice.value("delta").toObject();
 		const auto content = delta.value("content");
@@ -214,26 +217,32 @@ private:
 		text_ += content.toString();
 		return text_.size() <= 262144;
 	}
+	void captureCost(const QJsonObject &event)
+	{
+		for (const auto *key : {"usage", "timings"}) {
+			const auto value = event.value(key);
+			if (value.isObject() && !value.toObject().isEmpty())
+				costFields_.insert(key, value);
+		}
+	}
 	void reset()
 	{
 		buffer_.clear();
 		readOffset_ = 0;
-		costResponse_ = {};
-		age_.invalidate();
 		event_.clear();
 		text_.clear();
 		published_.clear();
+		costFields_ = {};
 		received_ = 0;
 		done_ = failed_ = finishedChoice_ = false;
 	}
 	QNetworkAccessManager network_;
 	QPointer<QNetworkReply> reply_;
-	QByteArray buffer_, event_;
-	QJsonObject costResponse_;
-	QElapsedTimer age_;
 	uint64_t epoch_ = 0;
+	QByteArray buffer_, event_;
 	qsizetype readOffset_ = 0;
 	QString text_, published_;
+	QJsonObject costFields_;
 	qsizetype received_ = 0;
 	bool done_ = false, failed_ = false, finishedChoice_ = false;
 };

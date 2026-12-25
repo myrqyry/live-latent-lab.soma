@@ -28,12 +28,17 @@ int main(int argc, char **argv)
 	// Runtime claims are tri-state; missing/malformed claims are not false.
 	auto caps = soma::MediaCapabilities::fromModel(QJsonObject{
 		{"architecture", QJsonObject{{"input_modalities", QJsonArray{"text", "image", "future-modality"}}}}});
-	if (!caps.known || !caps.permits("image/png") || caps.permits("audio/wav") ||
+	if (!caps.known || caps.speech || !caps.permits("image/png") || caps.permits("audio/wav") ||
 	    soma::MediaCapabilities::fromModel({}).known ||
 	    soma::MediaCapabilities::fromModel(
 		    QJsonObject{{"architecture", QJsonObject{{"input_modalities", QJsonArray{42}}}}})
 		    .known)
 		return 50;
+	auto omni = soma::MediaCapabilities::fromModel(
+		QJsonObject{{"architecture", QJsonObject{{"input_modalities", QJsonArray{"text", "image", "audio"}},
+							 {"output_modalities", QJsonArray{"text", "audio"}}}}});
+	if (!omni.known || !omni.audio || !omni.speech || !omni.permits("audio/wav"))
+		return 51;
 	const auto args = app.arguments();
 	if (args.contains("--host")) {
 		// Real child process fixture; deliberately serves only the authenticated model.
@@ -76,12 +81,13 @@ int main(int argc, char **argv)
 			return 22;
 		int modelProbes = 0;
 		const bool healthFixture = value("--threads") == "5";
+		const bool speechStateFixture = value("--threads") == "6" && args.contains("--mmproj");
 		QTcpServer server;
 		if (!server.listen(QHostAddress::LocalHost, value("--port").toUShort()))
 			return 23;
 		QObject::connect(&server, &QTcpServer::newConnection, &server, [&] {
 			auto *socket = server.nextPendingConnection();
-			QObject::connect(socket, &QTcpSocket::readyRead, socket, [socket, token, alias, embedding, healthFixture, &modelProbes] {
+			QObject::connect(socket, &QTcpSocket::readyRead, socket, [socket, token, alias, embedding, healthFixture, speechStateFixture, &modelProbes] {
 				auto bytes = socket->property("request").toByteArray() + socket->readAll();
 				socket->setProperty("request", bytes);
 				if (!bytes.contains("\r\n\r\n"))
@@ -442,6 +448,18 @@ int main(int argc, char **argv)
 						  : R"({"choices":[{"message":{"content":"Invalid evidence fixture"}}]})";
 				}
 
+				if (speechStateFixture && auth && bytes.startsWith("GET /v1/models "))
+					body = QJsonDocument(
+						       QJsonObject{
+							       {"data",
+								QJsonArray{QJsonObject{
+									{"id", alias},
+									{"architecture",
+									 QJsonObject{{"input_modalities",
+										      QJsonArray{"text", "audio"}},
+										     {"output_modalities",
+										      QJsonArray{"text", "audio"}}}}}}}})
+						       .toJson(QJsonDocument::Compact);
 				if (healthFixture && auth && bytes.startsWith("GET /v1/models ")) {
 					++modelProbes;
 					if (modelProbes >= 2 && modelProbes <= 4)
@@ -459,7 +477,8 @@ int main(int argc, char **argv)
 						QByteArray::number(body.size()) + "\r\n\r\n" + body);
 					socket->disconnectFromHost();
 				};
-				if (bytes.contains("Slow suggestion fixture"))
+				if (bytes.contains("Slow suggestion fixture") ||
+				    (speechStateFixture && bytes.startsWith("POST /v1/audio/speech ")))
 					QTimer::singleShot(1500, socket, respond);
 				else
 					respond();

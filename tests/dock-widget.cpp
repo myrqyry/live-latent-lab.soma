@@ -26,7 +26,147 @@
 
 int main(int argc, char **argv)
 {
+	if (argc == 6 && QString::fromUtf8(argv[1]) == "--managed-omni")
+		QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
 	QApplication app(argc, argv);
+	// Real managed GPU provider, disposable Qt host and actual file dialogs.
+	// No OBS stream, audio playback, live profile mutation or model download.
+	if (argc == 6 && QString::fromUtf8(argv[1]) == "--managed-omni") {
+		QTemporaryDir dir;
+		if (!dir.isValid())
+			return 1;
+		auto runtime =
+			std::make_shared<soma::Synapse>(SomaPerceptionWidget::Read{}, dir.filePath("profiles.json"));
+		SomaDockWidget dock(
+			"Current scene", "No scene", "Refresh", [] { return QString(); }, [] { return QString(); }, {},
+			{}, runtime);
+		dock.resize(460, 720);
+		dock.show();
+		auto wait = [&](std::function<bool()> ready, int ms) {
+			QElapsedTimer age;
+			age.start();
+			while (!ready() && age.elapsed() < ms) {
+				QEventLoop loop;
+				QTimer::singleShot(25, &loop, &QEventLoop::quit);
+				loop.exec();
+			}
+			return ready();
+		};
+		soma::ManagedModel::Config config{argv[2], argv[3], 99, 4096, 4, true, false, argv[4]};
+		if (!runtime->startManaged(config) || !wait([&] { return runtime->managed().ready(); }, 60000)) {
+			fprintf(stderr, "Omni startup: %s\n", qPrintable(runtime->managed().status()));
+			return 2;
+		}
+		auto *tabs = dock.findChild<QTabWidget *>("soma-workspaces");
+		auto *composer = dock.findChild<QPlainTextEdit *>("soma-copilot-composer");
+		auto *send = dock.findChild<QPushButton *>("soma-copilot-send");
+		auto *tools = dock.findChild<QCheckBox *>("soma-copilot-tools");
+		if (!tabs || !composer || !send || !tools || !runtime->managed().target()->media.speech) {
+			fprintf(stderr, "Omni widgets/capabilities missing: %d %d %d %d %d\n", bool(tabs),
+				bool(composer), bool(send), bool(tools), runtime->managed().target()->media.speech);
+			return 3;
+		}
+		tools->setChecked(false);
+		if (!somaSelectView(tabs, "Soma Stagehand")) {
+			fprintf(stderr, "Omni Copilot workspace not found\n");
+			return 15;
+		}
+		composer->setPlainText("Reply exactly: The violet robot drinks tea.");
+		if (!wait([&] { return send->isEnabled(); }, 3000))
+			return 4;
+		send->click();
+		if (!composer->toPlainText().isEmpty()) {
+			fprintf(stderr, "Omni send not admitted: %s\n", qPrintable(send->text()));
+			return 4;
+		}
+		fprintf(stderr, "Omni text request admitted\n");
+		if (!wait(
+			    [&] {
+				    return !runtime->chatBusy() &&
+					   dock.findChild<QPushButton *>("soma-copilot-save-voice");
+			    },
+			    90000)) {
+			for (auto *label : dock.findChildren<QLabel *>("soma-copilot-message"))
+				fprintf(stderr, "Omni reply: %s\n", qPrintable(label->text()));
+			return 5;
+		}
+		auto *voice = dock.findChild<QPushButton *>("soma-copilot-save-voice");
+		if (!voice->isVisible() || !voice->isEnabled())
+			return 6;
+		const auto destination = QDir(QString::fromUtf8(argv[5])).filePath("copilot-actual-voice.wav");
+		if (QFileInfo::exists(destination))
+			return 7;
+		QTimer dialog;
+		dialog.setInterval(50);
+		QObject::connect(&dialog, &QTimer::timeout, &dock, [&] {
+			if (auto *file = qobject_cast<QFileDialog *>(QApplication::activeModalWidget())) {
+				file->selectFile(destination);
+				QMetaObject::invokeMethod(file, "accept", Qt::QueuedConnection);
+				dialog.stop();
+			}
+		});
+		QTimer::singleShot(5000, &dialog, [&] {
+			if (!dialog.isActive())
+				return;
+			if (auto *file = qobject_cast<QFileDialog *>(QApplication::activeModalWidget()))
+				file->reject();
+		});
+		dialog.start();
+		voice->click();
+		dialog.stop();
+		if (!wait([&] { return !runtime->chatBusy() && QFileInfo::exists(destination); }, 90000)) {
+			fprintf(stderr, "Voice UI: %s\n", qPrintable(voice->text()));
+			return 8;
+		}
+		QFile wav(destination);
+		if (!wav.open(QIODevice::ReadOnly) || !soma::valid_speech_wav(wav.readAll()))
+			return 9;
+		if (!somaSelectView(tabs, "Generate"))
+			return 10;
+		auto *managed = dock.findChild<QCheckBox *>("soma-use-managed");
+		if (!managed)
+			return 11;
+		managed->setChecked(true);
+		auto *transcribe = dock.findChild<QPushButton *>("soma-transcribe-media");
+		auto *response = dock.findChild<QPlainTextEdit *>("soma-generation-result");
+		if (!transcribe || !response || !wait([&] { return transcribe->isEnabled(); }, 3000))
+			return 11;
+		const auto mango = QDir(QString::fromUtf8(argv[5])).filePath("mango.wav");
+		if (!QFileInfo::exists(mango))
+			return 12;
+		QTimer open;
+		open.setInterval(50);
+		QObject::connect(&open, &QTimer::timeout, &dock, [&] {
+			if (auto *file = qobject_cast<QFileDialog *>(QApplication::activeModalWidget())) {
+				file->selectFile(mango);
+				QMetaObject::invokeMethod(file, "accept", Qt::QueuedConnection);
+				open.stop();
+			}
+		});
+		QTimer::singleShot(5000, &open, [&] {
+			if (auto *file = qobject_cast<QFileDialog *>(QApplication::activeModalWidget()))
+				file->reject();
+		});
+		open.start();
+		transcribe->click();
+		open.stop();
+		if (!wait(
+			    [&] {
+				    return !runtime->chatBusy() &&
+					   response->toPlainText().contains("mango", Qt::CaseInsensitive);
+			    },
+			    90000)) {
+			fprintf(stderr, "ASR UI: %s\n", qPrintable(response->toPlainText()));
+			return 13;
+		}
+		runtime->stopManaged();
+		const auto stopped = wait([&] { return !runtime->managed().running(); }, 5000);
+		fprintf(stderr, "REAL_OMNI_DOCK voice_bytes=%lld ASR=%s stopped=%d\n",
+			static_cast<long long>(QFileInfo(destination).size()), qPrintable(response->toPlainText()),
+			stopped);
+		return stopped ? 0 : 14;
+	}
+
 	// Opt-in actual loopback provider test: disposable Qt dock/runtime,
 	// synthetic text only, no OBS session, no model start or download.
 	if (argc == 4 && QString::fromUtf8(argv[1]) == "--external-chat") {
@@ -181,9 +321,15 @@ int main(int argc, char **argv)
 	if (label->text() != value || label->textFormat() != Qt::PlainText || !label->wordWrap())
 		SOMA_TEST_FAIL(2);
 	auto *tabs = content->findChild<QTabWidget *>();
-	if (!tabs || tabs->count() != 5 || tabs->tabText(0) != "Chat" || tabs->tabText(1) != "Workflows" ||
+	if (!tabs || tabs->count() != 5 || tabs->tabText(0) != "Stagehand" || tabs->tabText(1) != "Workflows" ||
 	    tabs->tabText(2) != "Create" || tabs->tabText(3) != "Context & Tools" || tabs->tabText(4) != "Setup")
 		SOMA_TEST_FAIL(9);
+	auto *stagehandTitle = content->findChild<QLabel *>("soma-stagehand-title");
+	auto *stagehandGreeting = content->findChild<QLabel *>("soma-stagehand-greeting");
+	if (!stagehandTitle || stagehandTitle->text() != "Soma" || !stagehandGreeting ||
+	    stagehandGreeting->text() != "Soma Stagehand" || stagehandTitle->toolTip() != "Soma Stagehand" ||
+	    somaCurrentView(tabs) != "Soma Stagehand" || tabs->tabToolTip(0) != "Soma Stagehand")
+		SOMA_TEST_FAIL(361);
 	// Cold-start navigation stays anchored and offers a direct setup route.
 	auto *setupBanner = content->findChild<QPushButton *>("soma-copilot-banner-setup");
 	if (!setupBanner || !setupBanner->isVisible() || !setupBanner->isEnabled())
@@ -196,6 +342,43 @@ int main(int argc, char **argv)
 	auto *emptyStart = content->findChild<QPushButton *>("soma-model-start");
 	if (!emptyStart || emptyStart->isEnabled())
 		SOMA_TEST_FAIL(303);
+	auto *startHint = content->findChild<QLabel *>("soma-model-start-hint");
+	auto *emptyExe = content->findChild<QLineEdit *>("soma-model-executable");
+	auto *emptyModel = content->findChild<QLineEdit *>("soma-model-path");
+	if (!startHint || !emptyExe || !emptyModel || !startHint->isVisible() ||
+	    !startHint->text().contains("llama-server") || !startHint->text().contains("GGUF") ||
+	    startHint->textFormat() != Qt::PlainText || !startHint->wordWrap())
+		SOMA_TEST_FAIL(350);
+	emptyExe->setText("placeholder-executable");
+	app.processEvents();
+	if (emptyStart->isEnabled() || !startHint->text().contains("GGUF") ||
+	    !startHint->text().contains("Choose a local"))
+		SOMA_TEST_FAIL(351);
+	emptyExe->clear();
+	app.processEvents();
+	if (emptyStart->isEnabled() || !startHint->isVisible() || !startHint->text().contains("llama-server") ||
+	    !startHint->text().contains("GGUF"))
+		SOMA_TEST_FAIL(352);
+	auto *reasoningHint = content->findChild<QLabel *>("soma-reasoning-hint");
+	auto *noThinkingBox = content->findChild<QCheckBox *>("soma-model-no-thinking");
+	if (!reasoningHint || !noThinkingBox || noThinkingBox->isChecked() ||
+	    !reasoningHint->text().contains("reasoning") || !reasoningHint->text().contains("output budget") ||
+	    !noThinkingBox->toolTip().contains("reasoning"))
+		SOMA_TEST_FAIL(356);
+	if (somaEmbeddingMediaStartReason(false, false, false, false, false, "") != "Soma is shutting down." ||
+	    somaEmbeddingMediaStartReason(true, false, false, false, false, "") !=
+		    "Start an embedding model in Models first." ||
+	    somaEmbeddingMediaStartReason(true, false, true, false, false, "image/png") !=
+		    "The selected embedding model has no multimodal projector." ||
+	    somaEmbeddingMediaStartReason(true, true, true, true, true, "image/png") !=
+		    "Wait for the current embedding request." ||
+	    somaEmbeddingMediaStartReason(true, false, true, true, false, "") !=
+		    "Choose a readable PNG, JPEG or WAV file." ||
+	    somaEmbeddingMediaStartReason(true, false, true, true, false, "image/png") !=
+		    "This embedding model does not declare support for that media type." ||
+	    !somaEmbeddingMediaStartReason(true, false, true, true, true, "image/png").isEmpty() ||
+	    !somaEmbeddingMediaStartReason(true, false, true, true, false, "", false).isEmpty())
+		SOMA_TEST_FAIL(360);
 	auto *savedProfiles = content->findChild<QToolButton *>("soma-profiles-toggle");
 	auto *attach = content->findChild<QToolButton *>("soma-copilot-transcript");
 	auto *sceneAttach = content->findChild<QToolButton *>("soma-copilot-capture");
@@ -209,9 +392,9 @@ int main(int argc, char **argv)
 	// The perception inventory belongs to its own view, not every workspace.
 	if (perception->isVisible())
 		SOMA_TEST_FAIL(101);
-	const QStringList views{"Copilot",    "Assistant",    "Generate", "Agents", "Overlay Kit",  "Media",
-				"Highlights", "Audio graphs", "Datamosh", "Memory", "Local memory", "Perception",
-				"Evidence",   "Inspect",      "MCP",      "Models", "Connections"};
+	const QStringList views{"Soma Stagehand", "Assistant",    "Generate", "Agents", "Overlay Kit",  "Media",
+				"Highlights",     "Audio graphs", "Datamosh", "Memory", "Local memory", "Perception",
+				"Evidence",       "Inspect",      "MCP",      "Models", "Connections"};
 	int count = 0;
 	for (int i = 0; i < tabs->count(); ++i) {
 		auto *stack = tabs->widget(i)->findChild<QStackedWidget *>("soma-workspace-stack");
@@ -220,7 +403,7 @@ int main(int argc, char **argv)
 			SOMA_TEST_FAIL(102);
 		count += stack->count();
 		for (int j = 0; j < stack->count(); ++j) {
-			if (selector->itemText(j) == "Copilot") {
+			if (selector->itemText(j) == "Soma Stagehand") {
 				if (stack->widget(j)->objectName() != "soma-copilot")
 					return 102;
 				continue;
@@ -244,10 +427,26 @@ int main(int argc, char **argv)
 		if (!notice || !notice->isVisible() || notice->text().isEmpty())
 			SOMA_TEST_FAIL(310);
 	}
+	if (!somaSelectView(tabs, "Generate"))
+		SOMA_TEST_FAIL(357);
+	auto *streaming = content->findChild<QCheckBox *>("soma-stream-response");
+	auto *maxTokens = content->findChild<QSpinBox *>("soma-generation-max-tokens");
+	if (!streaming || !maxTokens || streaming->isChecked() || maxTokens->value() != 256 ||
+	    !streaming->toolTip().contains("fallback") || !maxTokens->toolTip().contains("reasoning"))
+		SOMA_TEST_FAIL(358);
+	if (!somaSelectView(tabs, "Models"))
+		SOMA_TEST_FAIL(359);
 	if (!somaSelectView(tabs, "Connections") ||
 	    !content->findChild<QLineEdit *>("soma-generation-model")->isVisible() ||
 	    content->findChild<QLineEdit *>("soma-question")->isVisible())
 		SOMA_TEST_FAIL(189);
+	auto *serverTestHint = content->findChild<QLabel *>("soma-server-test-hint");
+	auto *serverTest = content->findChild<QPushButton *>("soma-server-test-model");
+	if (!serverTestHint || !serverTest || !serverTestHint->isVisible() ||
+	    !serverTestHint->text().contains("short prompt") ||
+	    !serverTestHint->text().contains("No OBS or chat data") || serverTestHint->textFormat() != Qt::PlainText ||
+	    !serverTestHint->wordWrap() || serverTest->isEnabled())
+		SOMA_TEST_FAIL(354);
 	{
 		auto *probe = content->findChild<QPushButton *>("soma-server-discover");
 		auto *use = content->findChild<QPushButton *>("soma-server-use-model");
@@ -711,6 +910,9 @@ int main(int argc, char **argv)
 #endif
 	exe->setText(fixture);
 	modelPath->setText(modelFile.fileName());
+	auto *modelStartHint = second->findChild<QLabel *>("soma-model-start-hint");
+	if (!modelStartHint || !modelStartHint->text().isEmpty())
+		SOMA_TEST_FAIL(353);
 	useManaged->setChecked(true);
 	if (generate2->isEnabled())
 		SOMA_TEST_FAIL(27);

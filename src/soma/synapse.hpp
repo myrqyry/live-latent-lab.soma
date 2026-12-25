@@ -1,6 +1,7 @@
 #pragma once
 #include "context.hpp"
 #include "llama-client.hpp"
+#include "local-speech-client.hpp"
 #include "memory-client.hpp"
 #include "peer-inference.hpp"
 #include "managed-model.hpp"
@@ -86,6 +87,11 @@ public:
 				cb({}, "Managed embedding model unavailable.");
 		};
 		managed_.onLost = [this] {
+			if (speechCompletion_) {
+				speech_.cancel();
+				auto completion = std::exchange(speechCompletion_, {});
+				completion({}, "Managed speech model unavailable.");
+			}
 			if (managedPeer_) {
 				peer_.revoke();
 				managedPeer_ = false;
@@ -220,7 +226,7 @@ public:
 			{"observations", rows},
 			{"truncated", truncated}};
 	}
-	bool chatBusy() const { return llama_.busy() || stream_.busy(); }
+	bool chatBusy() const { return llama_.busy() || stream_.busy() || speech_.busy(); }
 	uint64_t chatRevision() const { return chatRevision_; }
 	bool suggestionBusy() const { return background_ && llama_.busy(); }
 	bool canInteract() const { return active_ && !peer_.busy() && (!chatBusy() || suggestionBusy()); }
@@ -636,10 +642,12 @@ public:
 		return chatManagedMediaBatch(prompt, {{mime, bytes}}, std::move(cb), maxTokens);
 	}
 	bool chatManagedMediaBatch(const QString &prompt, const QList<LocalMedia> &media,
-				   LlamaClient::Completion completion, int maxTokens = 256)
+				   LlamaClient::Completion completion, int maxTokens = 256,
+				   std::optional<QString> transcription = {})
 	{
 		const auto target = managed_.target();
-		if (!target || !target->projectorConfigured || !completion || !canInteract() ||
+		if ((transcription && (media.size() != 1 || media.first().mime != "audio/wav")) || !target ||
+		    !target->projectorConfigured || !completion || !canInteract() ||
 		    !LlamaClient::validMediaBatch(target->port, target->model, prompt, media, target->key, maxTokens))
 			return false;
 		for (const auto &m : media)
@@ -649,19 +657,51 @@ public:
 		if (!active_ || managedCompletion_ || chatBusy() || peer_.busy())
 			return false;
 		managedCompletion_ = withNotifications(std::move(completion));
-		if (llama_.chatMediaBatch(
-			    target->port, target->model, prompt, media,
-			    [this](QString text, QString error) {
-				    auto cb = std::exchange(managedCompletion_, {});
-				    if (cb)
-					    cb(text, error);
-			    },
-			    target->key, maxTokens)) {
+		const auto done = [this](QString text, QString error) {
+			auto cb = std::exchange(managedCompletion_, {});
+			if (cb)
+				cb(text, error);
+		};
+		const bool accepted = transcription
+					      ? llama_.transcribeAudio(target->port, target->model, media.first().bytes,
+								       *transcription, done, target->key, maxTokens)
+					      : llama_.chatMediaBatch(target->port, target->model, prompt, media, done,
+								      target->key, maxTokens);
+		if (accepted) {
 			++chatRevision_;
 			notifyChanged();
 			return true;
 		}
 		managedCompletion_ = {};
+		return false;
+	}
+
+	bool speechManaged(const QString &text, LocalSpeechClient::Completion completion)
+	{
+		const auto target = managed_.target();
+		if (!target || !target->projectorConfigured || !target->media.speech || !completion || !canInteract() ||
+		    text.trimmed().isEmpty() || text.toUtf8().size() > 1024 || text.contains(QChar(0)))
+			return false;
+		retireSuggestion("Suggestion yielded to local speech.");
+		if (chatBusy() || managedCompletion_ || speechCompletion_ || peer_.busy())
+			return false;
+		speechCompletion_ = std::move(completion);
+		if (speech_.synthesize(
+			    target->port, target->model, text,
+			    [this](QByteArray bytes, QString error) {
+				    auto done = std::exchange(speechCompletion_, {});
+				    const QPointer<Synapse> guard(this);
+				    if (done)
+					    done(bytes, error);
+				    if (guard)
+					    guard->notifyChanged();
+			    },
+			    target->key)) {
+			++chatRevision_;
+			notifyChanged();
+			return true;
+		}
+		speechCompletion_ = {};
 		return false;
 	}
 
@@ -698,9 +738,9 @@ public:
 					    cb(text, error);
 			    },
 			    target->key, maxTokens,
-			    [this, revision](QJsonObject response, qint64 elapsed) {
+			    [this, revision](RequestCost cost) {
 				    if (managed_.ready() && managed_.revision() == revision) {
-					    lastCost_ = LlamaClient::measure(response, elapsed);
+					    lastCost_ = cost;
 					    costRevision_ = revision;
 				    }
 			    })) {
@@ -747,6 +787,8 @@ public:
 		pressureTimer_.stop();
 		llama_.cancel();
 		stream_.cancel();
+		speech_.cancel();
+		speechCompletion_ = {};
 		managedCompletion_ = {};
 		notifyChanged();
 	}
@@ -945,6 +987,8 @@ private:
 	std::optional<LlamaClient::RequestCost> lastCost_;
 	uint64_t costRevision_ = 0;
 	StreamClient stream_;
+	LocalSpeechClient speech_;
+	LocalSpeechClient::Completion speechCompletion_;
 	PeerInference peer_;
 	ModelProfiles profiles_;
 	CostProfileLibrary costProfile_;

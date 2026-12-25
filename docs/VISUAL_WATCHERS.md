@@ -46,7 +46,7 @@ Fit and 2×/4×/8× fit zoom share nearest-neighbor scaling and pan.
 **Clear A** or changing the scene collection releases the reference.
 Capturing a replacement A closes the old comparison. These are
 session-only, unsynchronized snapshots, not an HDR or perceptual metric,
-not a change to watcher bindings, and never submitted to Copilot.
+not a change to watcher bindings, and never submitted to Stagehand.
 
 ## Reference templates and mask authoring
 
@@ -81,7 +81,7 @@ Unmasked watcher rows retain their existing representation. Template
 watchers add an optional canonical mask field; older readers that do not
 understand that field preserve the unreadable watcher document rather
 than treating it as an unmasked rule. The public event mode is still
-pattern, with no reference image data in event receipts or Copilot calls.
+pattern, with no reference image data in event receipts or Stagehand calls.
 
 ## GPU region readback
 
@@ -258,11 +258,11 @@ Timeline d2f9128 VIS_FEATURE=1 VIS_EDIT=1 VIS_FLOW=1 passed 32/32
 initial/restart native checks, including no action for an estimate
 and real action for a verified lost edge.
 
-## Reviewed Copilot authoring
+## Reviewed Stagehand authoring
 
 Apply a live capture, select a region (at most 262,144 logical pixels)
-and enable Allow Copilot to read selected region statistics. With
-Copilot action tools enabled, a text request to create a watcher can
+and enable Allow Stagehand to read selected region statistics. With
+Stagehand action tools enabled, a text request to create a watcher can
 offer create_visual_watcher for the selected ROI only. The model sees
 source name, capture dimensions, ROI, available modes, sampled mean
 RGB and, where applicable, the selected template name or count of

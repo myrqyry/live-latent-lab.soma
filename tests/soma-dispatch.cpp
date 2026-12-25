@@ -423,6 +423,30 @@ int main(int argc, char **argv)
 	auto recovered = runtime.submitPeer("recovered");
 	CHECK(!recovered.isEmpty() && waitFor([&] { return runtime.peer().read(recovered).state == "succeeded"; }));
 	CHECK(runtime.peer().release(recovered));
+	runtime.stopManaged();
+	CHECK(waitFor([&] { return !runtime.managed().running(); }));
+	QTemporaryFile projector;
+	CHECK(projector.open() && projector.write("GGUF") == 4 && projector.flush());
+	soma::ManagedModel::Config speechConfig{QString::fromUtf8(argv[1]), model.fileName(), 0, 1024, 6, true, false,
+						projector.fileName()};
+	CHECK(runtime.startManaged(speechConfig));
+	CHECK(waitFor([&] { return runtime.managed().ready(); }));
+	CHECK(runtime.managed().target()->media.speech);
+	int busyNotices = 0, idleNotices = 0;
+	const auto listener = runtime.listeners().add([&] {
+		if (runtime.chatBusy())
+			++busyNotices;
+		else
+			++idleNotices;
+	});
+	bool speechFailed = false;
+	CHECK(runtime.speechManaged("Voice state fixture", [&](QByteArray bytes, QString error) {
+		speechFailed = bytes.isEmpty() && !error.isEmpty();
+	}));
+	CHECK(runtime.chatBusy() && !runtime.canInteract() && busyNotices > 0);
+	CHECK(waitFor([&] { return speechFailed; }));
+	CHECK(!runtime.chatBusy() && runtime.canInteract() && idleNotices > 0);
+	runtime.listeners().remove(listener);
 	runtime.shutdown();
 	CHECK(!runtime.canInteract() && !runtime.canSuggest() && !runtime.chatBusy());
 	puts("Priority dispatch: foreground and peer preempt only suggestions, invalid requests preserve them, cancellation, audio pressure and shutdown PASS");

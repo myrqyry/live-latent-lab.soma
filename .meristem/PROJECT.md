@@ -2,7 +2,9 @@
 
 Soma (`lll.soma`) is the local-first native OBS dock for language, semantic
 memory, perception and agent orchestration. It is the intended native successor
-to Stagehand; keep Stagehand working until replacement workflows are qualified.
+to the original Stagehand app; keep that app working until replacement workflows are qualified.
+Soma Stagehand names the conversational copilot workspace only; the
+module ID, other workspaces and persisted settings retain their identities.
 
 ## Ownership and invariants
 
@@ -62,6 +64,10 @@ to Stagehand; keep Stagehand working until replacement workflows are qualified.
   diagnostics independent of watcher bindings and model evidence.
 - Timeline musical-structure suggestions use the existing managed-only
   agent gate, with three-second pending lifetime and no raw audio/lyrics.
+- The settings ledger stores redacted immutable snapshots locally and separates
+  a current observation from an evidence-bound last-known-good canary. Native
+  access is cooperative, control-thread-only and explicitly invoked. The
+  ledger neither executes OBS changes nor grants inference authority.
 - The standalone Soma CLI reuses the domain stores and pure overlay contract.
   It has no OBS execution authority or automatic cloud fallback. Dry-run
   previews validate and serialize without writing; actual saves retain

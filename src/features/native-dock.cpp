@@ -2,6 +2,7 @@
 #include <obs-frontend-api.h>
 #include <plugin-support.h>
 #include <QApplication>
+#include <QJsonArray>
 #include <QMainWindow>
 #include <QPointer>
 #include <QThread>
@@ -9,7 +10,12 @@
 #include "native-dock-widget.hpp"
 #include "../framebridge/inspection-dock.hpp"
 #include "../soma/inventory.hpp"
+#include "../soma/output-guard.hpp"
+#include "../soma/settings-ledger.hpp"
+#include "../soma/settings-ledger-live.hpp"
 #include "../soma/interop/cue_recipe_v1.hpp"
+#include <QJsonDocument>
+#include <QSet>
 
 namespace {
 constexpr const char *dock_id = SOMA_MODULE_ID ".native-dock";
@@ -85,15 +91,19 @@ QJsonObject broadcast_snapshot()
 	using Output = std::unique_ptr<obs_output_t, decltype(&obs_output_release)>;
 	Output stream(obs_frontend_get_streaming_output(), obs_output_release);
 	Output record(obs_frontend_get_recording_output(), obs_output_release);
-	return {{"program_scene", current_scene()},
-		{"streaming", obs_frontend_streaming_active()},
-		{"recording", obs_frontend_recording_active()},
-		{"replay_buffer", obs_frontend_replay_buffer_active()},
-		{"virtual_camera", obs_frontend_virtualcam_active()},
-		{"studio_mode", obs_frontend_preview_program_mode_active()},
-		{"performance", soma::inspection_performance()},
-		{"stream_output", soma::inspection_output(stream.get())},
-		{"record_output", soma::inspection_output(record.get())}};
+	QJsonObject result{{"program_scene", current_scene()},
+			   {"streaming", obs_frontend_streaming_active()},
+			   {"recording", obs_frontend_recording_active()},
+			   {"replay_buffer", obs_frontend_replay_buffer_active()},
+			   {"virtual_camera", obs_frontend_virtualcam_active()},
+			   {"studio_mode", obs_frontend_preview_program_mode_active()},
+			   {"performance", soma::inspection_performance()},
+			   {"stream_output", soma::inspection_output(stream.get())},
+			   {"record_output", soma::inspection_output(record.get())}};
+	const auto active = soma::active_outputs(soma::output_activity(result));
+	result["idle"] = active.isEmpty();
+	result["active_outputs"] = QJsonArray::fromStringList(active);
+	return result;
 }
 
 QJsonObject recording_health_snapshot()
@@ -146,6 +156,131 @@ synapse::cue_v1::Result cue_recipe(const QString &operation, const QString &payl
 	}
 	return {true, QString("%1 verified; %2 already satisfied.").arg(verified).arg(satisfied)};
 }
+QJsonArray live_ledger_scene_names()
+{
+	QJsonArray rows;
+	obs_frontend_source_list list{};
+	obs_frontend_get_scenes(&list);
+	for (size_t i = 0; i < list.sources.num && rows.size() < 64; ++i) {
+		auto *source = list.sources.array[i];
+		if (!source || obs_source_removed(source))
+			continue;
+		const auto name = QString::fromUtf8(obs_source_get_name(source));
+		if (!name.isEmpty() && name.size() <= 256)
+			rows.append(QJsonObject{{QStringLiteral("name"), name}});
+	}
+	obs_frontend_source_list_free(&list);
+	return rows;
+}
+
+QJsonObject live_ledger_inventory()
+{
+	const auto production = soma::production_snapshot(broadcast_snapshot(), soma::audio_targets());
+	soma::LiveLedgerObs obs;
+	const auto *version = obs_get_version_string();
+	obs.version = version ? QString::fromUtf8(version) : QString();
+	char *profile = obs_frontend_get_current_profile();
+	obs.profile = QString::fromUtf8(profile ? profile : "");
+	bfree(profile);
+	char *collection = obs_frontend_get_current_scene_collection();
+	obs.sceneCollection = QString::fromUtf8(collection ? collection : "");
+	bfree(collection);
+	obs_video_info video{};
+	if (obs_get_video_info(&video))
+		obs.video = QJsonObject{{QStringLiteral("base_width"), qint64(video.base_width)},
+					{QStringLiteral("base_height"), qint64(video.base_height)},
+					{QStringLiteral("output_width"), qint64(video.output_width)},
+					{QStringLiteral("output_height"), qint64(video.output_height)},
+					{QStringLiteral("fps_numerator"), qint64(video.fps_num)},
+					{QStringLiteral("fps_denominator"), qint64(video.fps_den)}};
+	obs_audio_info audio{};
+	if (obs_get_audio_info(&audio))
+		obs.audio = QJsonObject{{QStringLiteral("sample_rate_hz"), qint64(audio.samples_per_sec)},
+					{QStringLiteral("speakers"), int(audio.speakers)}};
+	obs.scenes = live_ledger_scene_names();
+	return soma::build_live_ledger_inventory(production, soma::collect_live_ledger_machine(), obs);
+}
+
+struct LiveLedgerResult {
+	bool ok = false;
+	QString error;
+	QJsonObject data;
+};
+
+LiveLedgerResult run_live_ledger(const QString &op, const QString &reason = {}, const QString &which = {},
+				 const QString &machine = {}, const QString &canary = {})
+{
+	LiveLedgerResult result;
+	char *raw = obs_module_config_path("ledger");
+	const auto stateDir = QString::fromUtf8(raw ? raw : "");
+	bfree(raw);
+	if (stateDir.isEmpty()) {
+		result.error = QStringLiteral("Ledger state directory unavailable");
+		return result;
+	}
+	soma::SettingsLedger ledger(stateDir);
+	if (op == QLatin1String("status")) {
+		result.ok = true;
+		result.data = ledger.status();
+		return result;
+	}
+	if (op == QLatin1String("verify")) {
+		result.ok = true;
+		result.data = ledger.verify();
+		return result;
+	}
+	if (op == QLatin1String("inventory")) {
+		result.ok = true;
+		result.data = QJsonObject{{QStringLiteral("ok"), true},
+					  {QStringLiteral("inventory"), live_ledger_inventory()}};
+		return result;
+	}
+	if (op == QLatin1String("show")) {
+		if (!ledger.show(which.isEmpty() ? QStringLiteral("latest") : which, machine, &result.data)) {
+			result.error = ledger.error();
+			return result;
+		}
+		result.ok = true;
+		return result;
+	}
+	if (op == QLatin1String("diff")) {
+		if (!ledger.diff(which.isEmpty() ? QStringLiteral("good") : which, live_ledger_inventory(), machine,
+				 &result.data)) {
+			result.error = ledger.error();
+			return result;
+		}
+		result.ok = true;
+		return result;
+	}
+	if (op == QLatin1String("capture")) {
+		if (!ledger.capture(reason.isEmpty() ? QStringLiteral("manual") : reason, live_ledger_inventory(),
+				    canary, &result.data)) {
+			result.error = ledger.error();
+			return result;
+		}
+		result.ok = true;
+		return result;
+	}
+	result.error = QStringLiteral("Unsupported ledger operation");
+	return result;
+}
+
+QJsonObject run_live_ledger_request(const QJsonObject &request)
+{
+	const auto op = request.value(QStringLiteral("op")).toString().left(32);
+	const auto reason = request.value(QStringLiteral("reason")).toString().left(128);
+	const auto which = request.value(QStringLiteral("which")).toString().left(16);
+	const auto machine = request.value(QStringLiteral("machine")).toString().left(64);
+	const auto canary = request.value(QStringLiteral("canary")).toString().left(512);
+	if (!which.isEmpty() && which != QLatin1String("latest") && which != QLatin1String("good"))
+		return QJsonObject{{QStringLiteral("ok"), false},
+				   {QStringLiteral("error"), QStringLiteral("which must be latest or good")}};
+	const auto result = run_live_ledger(op, reason, which, machine, canary);
+	if (!result.ok)
+		return QJsonObject{{QStringLiteral("ok"), false}, {QStringLiteral("error"), result.error}};
+	return result.data;
+}
+
 void frontend_event(enum obs_frontend_event event, void *);
 
 void unregister_dock()
@@ -284,6 +419,7 @@ extern "C" void soma_register_native_dock(void)
 		highlights->setJournalFile(QString::fromUtf8(journal ? journal : ""));
 		bfree(journal);
 	}
+	content->setLedgerBackend([](const QJsonObject &request) { return run_live_ledger_request(request); });
 	content->setReplayBackend([] { return obs_frontend_replay_buffer_active(); },
 				  [] {
 					  if (obs_frontend_replay_buffer_active())
@@ -314,6 +450,46 @@ extern "C" void soma_unregister_native_dock(void)
 }
 
 // Versioned, caller-owned obs_data objects. No callbacks across modules.
+MODULE_EXPORT bool soma_ledger_v1(obs_data_t *request, obs_data_t *response)
+{
+	auto *app = QCoreApplication::instance();
+	if (!app || QThread::currentThread() != app->thread() || !request || !response || request == response ||
+	    !registered)
+		return false;
+	obs_data_set_int(response, "version", 1);
+	obs_data_set_bool(response, "ok", false);
+	obs_data_set_string(response, "state", "rejected");
+	obs_data_set_string(response, "error", "");
+	obs_data_set_string(response, "result", "{}");
+	if (obs_data_get_int(request, "version") != 1)
+		return false;
+	const auto op = QString::fromUtf8(obs_data_get_string(request, "op")).left(32);
+	static const QSet<QString> ops{QStringLiteral("status"),  QStringLiteral("show"), QStringLiteral("verify"),
+				       QStringLiteral("capture"), QStringLiteral("diff"), QStringLiteral("inventory")};
+	if (!ops.contains(op))
+		return false;
+	const auto which = QString::fromUtf8(obs_data_get_string(request, "which")).left(16);
+	if (!which.isEmpty() && which != QLatin1String("latest") && which != QLatin1String("good")) {
+		obs_data_set_string(response, "state", "invalid");
+		obs_data_set_string(response, "error", "which must be latest or good");
+		return true;
+	}
+	const auto reason = QString::fromUtf8(obs_data_get_string(request, "reason")).left(128);
+	const auto machine = QString::fromUtf8(obs_data_get_string(request, "machine")).left(64);
+	const auto canary = QString::fromUtf8(obs_data_get_string(request, "canary")).left(512);
+	const auto result = run_live_ledger(op, reason, which, machine, canary);
+	if (!result.ok) {
+		obs_data_set_string(response, "state", "error");
+		obs_data_set_string(response, "error", result.error.toUtf8().constData());
+		return true;
+	}
+	obs_data_set_bool(response, "ok", true);
+	obs_data_set_string(response, "state", "ok");
+	const auto json = QJsonDocument(result.data).toJson(QJsonDocument::Compact);
+	obs_data_set_string(response, "result", json.constData());
+	return true;
+}
+
 MODULE_EXPORT bool soma_inference_v1(obs_data_t *request, obs_data_t *response)
 {
 	auto *app = QCoreApplication::instance();

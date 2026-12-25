@@ -36,11 +36,15 @@ module stage. Use the standalone install command above for the CLI.
     soma-cli diagnose log --file /absolute/path/to/log.txt
     soma-cli diagnose log --latest
     soma-cli diagnose log --previous
+    soma-cli ledger status --json
+    soma-cli ledger capture --input inventory.json --reason before-change
+    soma-cli ledger diff --input inventory.json --which good
     soma-cli overlay options --view chat --json
 
-The eight command groups are models (list/scan/save/remove), agents
+The nine command groups are models (list/scan/save/remove), agents
 (list/get/save/remove), skills (list/enable/disable/import/remove),
-workflows (list/get/remove), diagnose (log/crash/recording), overlay
+workflows (list/get/remove), diagnose (log/crash/recording), ledger
+(status/show/verify/capture/diff/canary), overlay
 (options/draft/url/patch), server (models/chat/mcp-list) and schema.
 Use schema for the exact supported flags, operand counts and input fields.
 Fields projection uses dot paths; unknown fields are rejected. Lists default
@@ -92,13 +96,47 @@ directory, lock or write a file. They are not a reservation, guarantee
 of write permissions, or guarantee another process will not change the
 snapshot. A preview UUID is not a persisted ID.
 
+### Settings ledger and canary qualification
+
+`ledger` stores redacted, immutable OBS settings snapshots under
+`<config-dir>/ledger/audits/<machine-key>/snapshots/`. A stable machine key
+uses host, architecture, CPU, RAM and GPU model/VRAM only, excluding driver
+version, encoder sessions, UUIDs, live show state, output paths, cumulative
+counters and logs. Each capture records canonical SHA-256 hashes, a
+decision surface and a path-level diff basis.
+
+Two small pointers separate observation from proof:
+
+- `latest` advances on every capture, including ordinary manual captures.
+- `last-known-good` advances only when `--canary` names a passing
+  `ledger canary` receipt from the same ledger directory.
+
+`ledger canary --input -` evaluates an already-captured probe, expected
+probe values, the inventory being proven, a fresh log segment and frame
+deltas into a bounded `record:canary` receipt (`WORKS` or `BLOCKED`). It does
+not start or stop OBS outputs or launch FFprobe. The receipt carries the
+inventory's `machineKey` and `settingsHash`; capture refuses a receipt bound
+to a different machine or settings snapshot. The receipt and every captured
+snapshot are redacted before writing, refuse remaining secret markers, and
+omit media paths and raw log lines. `ledger diff --input - --which latest|good`
+compares a current inventory object against a stored pointer and reports
+`MATCH` or `DRIFT` with exact changed, added and removed paths (capped at
+250 displayed entries with the full count). `ledger verify` checks snapshot
+schemas, machine keys, hashes, pointer targets, `verified-good`
+classification and receipts offline.
+
+`--dry-run` on `capture` or `canary` performs validation and redaction
+without creating the ledger directory or writing files. Captured secret-like
+keys are replaced with `[REDACTED]`; a receipt or snapshot that still
+contains a secret marker is refused.
+
 ### Overlay and local services
 
     printf '%s' '{}' | soma-cli overlay url --view chat --channel mychannel --input -
     printf '%s' '{}' | soma-cli overlay patch --url 'http://127.0.0.1:5219/chat.html?channel=mychannel' --input -
     soma-cli server models --port 8080
     printf '%s' '{"prompt":"Hello"}' |
-      soma-cli server chat --port 8080 --model LOCAL_MODEL --input - --stream --json
+      soma-cli server chat --port 8080 --model LOCAL_MODEL --input - --stream --metrics --json
     soma-cli server mcp-list --url http://127.0.0.1:8000/mcp
 
 Overlay uses the shared pure overlay contract, including supported
@@ -110,7 +148,15 @@ text-only local inference transport. Model and chat calls use IPv4
 loopback; MCP uses the existing explicit IPv4/IPv6 loopback HTTP endpoint
 policy, initialize/list only. --key-env reads an explicitly named
 environment variable for the local model API; no automatic credentials.
---max-tokens accepts 1–2048, default 256. Native diagnostic log and Windows
+--max-tokens accepts 1–2048, default 256. Add --metrics to include an optional
+receipt on successful text requests. JSON adds a metrics object to the final
+result, not the streamed deltas; human output writes the receipt as one JSON
+line to stderr, leaving the answer on stdout. Elapsed milliseconds are measured
+locally. Valid input/output token counts, decode tokens per second, and draft
+tokens accepted/generated appear only when the server reports them. On streams
+the option requests OpenAI-style terminal usage. A provider that accepts the
+option but omits usage still yields the elapsed time; no retry or automatic
+fallback is attempted if a provider rejects it. Native diagnostic log and Windows
 crash format support are unchanged; recording inspection is metadata,
 not decode or media-integrity validation.
 

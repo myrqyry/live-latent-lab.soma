@@ -26,7 +26,10 @@ all parity gaps are closed.
   automatically. Native key-event regression covers Generate, Agents and
   Assistant; CTest 22/22 and staged OBS fixture probe pass.
 - [ ] Expand prerequisite hints: primary actions in those seven views
-  have specific tooltips; inline explanations and remaining controls need work.
+  have specific tooltips; inline explanations and remaining controls need
+  work. Models now names the missing executable or GGUF and disappears once
+  both are set; Connections explains the one-prompt, no-OBS/chat-data test
+  check and why it is disabled. Other views' inline hints remain.
 - [x] Add explicit copy controls for Generate prompt/response, Inspect
   snapshot/response, Agents transcript, workflow receipts, Evidence answer,
   MCP result, both memory results and Perception context. Clipboard regression
@@ -131,9 +134,21 @@ all parity gaps are closed.
   mutation or model submission.
 - [x] Opt-in musical structure suggestions in Agents using the managed
   lane and Timeline authored cues; no audio/lyric text submission.
-- [ ] Capability settings per profile and remaining actionable network errors.
-- [ ] Revisit reasoning/streaming/managed generation defaults against
+- [x] Capability settings per profile: role/config capability fields
+  (reasoning, self-spec, projector, MTP draft, image cap, threads/context)
+  persist, validate and round-trip per role.
+- [x] Remaining actionable network errors: local media embedding reports the
+  specific start blocker (shutdown, missing embedding model/projector, busy,
+  unreadable MIME, undeclared media support) or a start failure to check the
+  model/server, instead of one combined message.
+- [x] Revisit reasoning/streaming/managed generation defaults against
   compatibility and contextual-review contracts; no implicit cloud use.
+  Defaults reviewed and retained: 256-token manual output, streaming off,
+  reasoning allowed by default for compatible servers, managed CPU/2048
+  context/4 threads/model-default image cap. Automatic reasoning-mode change,
+  provider/model switching, streaming fallback and cloud use remain
+  forbidden; Models and Generate now explain reasoning's effect on the cap
+  and streaming's no-fallback rule.
 
 ## Task-oriented navigation
 

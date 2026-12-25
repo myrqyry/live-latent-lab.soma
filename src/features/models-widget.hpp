@@ -96,6 +96,8 @@ public:
 		auto *binary = path("llama-server executable", "All files (*)", true);
 		binary->setObjectName("soma-model-executable");
 		binary->setPlaceholderText("Path to llama-server binary");
+		binary->setToolTip(
+			"Absolute path to a trusted llama-server executable. OBS must be able to execute it.");
 		auto *pathServer = new QPushButton("Use llama-server from PATH", this);
 		pathServer->setObjectName("soma-model-path-server");
 		const auto pathExecutable = QStandardPaths::findExecutable("llama-server");
@@ -111,6 +113,7 @@ public:
 		auto *model = path("GGUF model", "GGUF model (*.gguf);;All files (*)");
 		model->setObjectName("soma-model-path");
 		model->setPlaceholderText("Path to local .gguf model file");
+		model->setToolTip("Absolute path to a local .gguf weights file. Soma does not download models.");
 		auto *advanced = new QToolButton(this);
 		advanced->setObjectName("soma-model-advanced");
 		advanced->setText("Advanced runtime settings");
@@ -322,7 +325,19 @@ public:
 			"Tokens requested per verification when an MTP drafter is configured (1–64, default 3). Requires a compatible runtime; no automatic fallback.");
 		auto *noThinking = new QCheckBox("Disable reasoning (compatible servers)", this);
 		noThinking->setObjectName("soma-model-no-thinking");
+		noThinking->setToolTip(
+			"Requires a compatible llama-server build. Reasoning is on by default; disable it for "
+			"small reasoning models whose output budget is too low.");
 		advancedForm->addRow(noThinking);
+		auto *reasoningHint = new QLabel(
+			"Reasoning can consume the output budget; for small reasoning models, enable Disable "
+			"reasoning or raise the cap. Soma never changes reasoning mode automatically and never "
+			"switches models or providers.",
+			this);
+		reasoningHint->setObjectName("soma-reasoning-hint");
+		reasoningHint->setTextFormat(Qt::PlainText);
+		reasoningHint->setWordWrap(true);
+		advancedForm->addRow(reasoningHint);
 		auto *selfSpec = new QCheckBox("Self-speculate with n-gram history (no drafter)", this);
 		selfSpec->setObjectName("soma-model-self-spec");
 		selfSpec->setToolTip(
@@ -359,7 +374,12 @@ public:
 		status->setTextFormat(Qt::PlainText);
 		status->setWordWrap(true);
 		layout->insertWidget(layout->indexOf(start) + 1, status);
-		layout->insertLayout(layout->indexOf(status) + 1, discoveryForm);
+		auto *startHint = new QLabel(this);
+		startHint->setObjectName("soma-model-start-hint");
+		startHint->setTextFormat(Qt::PlainText);
+		startHint->setWordWrap(true);
+		layout->insertWidget(layout->indexOf(status) + 1, startHint);
+		layout->insertLayout(layout->indexOf(startHint) + 1, discoveryForm);
 		auto *embeddingStatus = new QLabel(this);
 		embeddingStatus->setTextFormat(Qt::PlainText);
 		embeddingStatus->setWordWrap(true);
@@ -549,11 +569,28 @@ public:
 			lastProfile->setEnabled(!running && !recent.isEmpty());
 			lastProfile->setToolTip(recent.isEmpty() ? "No last-used profile for this role."
 								 : "Load " + recent + " without starting.");
-			const bool pathsSet = !binary->text().trimmed().isEmpty() && !model->text().trimmed().isEmpty();
+			const bool executableSet = !binary->text().trimmed().isEmpty();
+			const bool modelSet = !model->text().trimmed().isEmpty();
+			const bool pathsSet = executableSet && modelSet;
 			start->setEnabled(runtime_->active() && !running && pathsSet);
 			start->setToolTip(
-				pathsSet ? QString()
-					 : "Select both a llama-server executable and a local GGUF model first.");
+				!runtime_->active() ? "Soma storage is unavailable or shutting down."
+				: pathsSet          ? QString()
+					   : "Select both a llama-server executable and a local GGUF model first.");
+			QString hint;
+			if (!runtime_->active() && !running)
+				hint = "Soma is still starting or unavailable; Start will become available when it is ready.";
+			else if (!pathsSet) {
+				if (!executableSet && !modelSet)
+					hint = "Choose a llama-server executable and a local GGUF weights file to enable Start local model.";
+				else if (!executableSet)
+					hint = "Choose the llama-server executable to enable Start local model.";
+				else
+					hint = "Choose a local GGUF weights file to enable Start local model.";
+			}
+			if (startHint->text() != hint)
+				startHint->setText(hint);
+			startHint->setVisible(!hint.isEmpty());
 			alternative->setEnabled(runtime_->active() && !running && !embedding &&
 						runtime_->hasCostProfile());
 			stop->setEnabled(running);

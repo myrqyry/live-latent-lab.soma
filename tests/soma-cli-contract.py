@@ -132,6 +132,37 @@ with tempfile.TemporaryDirectory() as tmp:
     assert report['exception_category']=='access_violation' and 'PRIVATE' not in json.dumps(report)
 
     assert run('diagnose','recording','--file',str(root/'model.gguf'))['data']['last_file']['state']=='nonempty'
+    # Settings ledger: observed captures stay out of last-known-good until a passing canary.
+    inv={'machine': {'host':'TEST','architecture':'x64','cpu':'fixture','logicalProcessors':8,'ramGiB':16,'gpus':[{'name':'GPU','memoryMiB':8192,'driverVersion':'600'}]},
+         'obs': {'profile':'ProfileA','video':{'outputWidth':1920}},
+         'capabilities': {'encoders':['av1','h264']},
+         'service': {'api_key':'raw-secret'}}
+    dry=run('ledger','capture','--input','-','--dry-run','--reason','fixture',data=json.dumps(inv).encode(),cfg=cfg)
+    assert dry['meta']['dry_run'] and not (cfg/'ledger').exists()
+    captured=run('ledger','capture','--input','-','--reason','fixture',data=json.dumps(inv).encode(),cfg=cfg)['data']
+    assert captured['classification']=='observed' and captured['lastKnownGoodPointerPath'] is None
+    assert run('ledger','status',cfg=cfg)['data']['machineCount']==1
+    assert run('ledger','show','--which','latest',cfg=cfg)['data']['classification']=='observed'
+    run('ledger','show','--which','good',cfg=cfg,code=3,error='RESOURCE_NOT_FOUND')
+    probe={'streams':[{'codec_type':'video','codec_name':'av1','width':1920,'height':1080,'avg_frame_rate':'60/1','bits_per_raw_sample':'10','pix_fmt':'yuv420p10le','color_range':'tv','color_space':'bt709','color_transfer':'bt709','color_primaries':'bt709'},{'codec_type':'audio','codec_name':'aac'}]}
+    expect={'codec':'av1','width':1920,'height':1080,'fps':60,'bitDepth':10,'colorRange':'tv','colorSpace':'bt709','colorTransfer':'bt709','colorPrimaries':'bt709'}
+    blocked=run('ledger','canary','--input','-',data=json.dumps({'probe':probe,'expected':expect,'inventory':inv,'log_segment':'NVENC Error: x\n','frame_deltas':{'renderSkipped':0,'outputSkipped':0}}).encode(),cfg=cfg)['data']
+    assert blocked['classification']=='BLOCKED'
+    run('ledger','capture','--input','-','--canary',blocked['receiptPath'],'--reason','bad',data=json.dumps(inv).encode(),cfg=cfg,code=2,error='VALIDATION_FAILED')
+    canary=run('ledger','canary','--input','-',data=json.dumps({'probe':probe,'expected':expect,'inventory':inv,'log_segment':'OBS started\n','frame_deltas':{'renderSkipped':0,'outputSkipped':0},'duration_seconds':8}).encode(),cfg=cfg)['data']
+    assert canary['classification']=='WORKS' and canary['receiptPath']
+    good=run('ledger','capture','--input','-','--canary',canary['receiptPath'],'--reason','good',data=json.dumps(inv).encode(),cfg=cfg)['data']
+    assert good['classification']=='verified-good' and good['lastKnownGoodPointerPath']
+    assert run('ledger','show','--which','good',cfg=cfg)['data']['classification']=='verified-good'
+    changed=json.loads(json.dumps(inv)); changed['obs']['video']['outputWidth']=1280
+    run('ledger','capture','--input','-','--canary',canary['receiptPath'],'--reason','mismatch',data=json.dumps(changed).encode(),cfg=cfg,code=2,error='VALIDATION_FAILED')
+    assert run('ledger','verify',cfg=cfg)['data']['ok'] is True
+    drift=run('ledger','diff','--input','-','--which','good',data=json.dumps(changed).encode(),cfg=cfg)['data']
+    assert drift['classification']=='DRIFT' and drift['differenceCount']>=1
+    assert run('ledger','diff','--input','-','--which','good',data=json.dumps(inv).encode(),cfg=cfg)['data']['classification']=='MATCH'
+    verify=run('ledger','verify',cfg=cfg)['data']
+    assert verify['ok'] is True and verify['receiptCount']>=2
+    assert 'raw-secret' not in (cfg/'ledger'/captured['auditPath']).read_text()
     run('server','mcp-list','--url','https://example.com/mcp',code=2,error='INVALID_ARGUMENT')
 
     slow_started=threading.Event();slow_release=threading.Event()
@@ -167,9 +198,12 @@ with tempfile.TemporaryDirectory() as tmp:
             assert self.path=='/v1/chat/completions' and req['model']=='local-fixture'
             if req.get('stream'):
                 body=b'data: {"choices":[{"delta":{"content":"Hi"},"finish_reason":null}]}\n\ndata: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'
+                if req.get('stream_options')=={'include_usage':True}:
+                    metrics=b'data: {"choices":[],"usage":{"prompt_tokens":5,"completion_tokens":2},"timings":{"predicted_per_second":23.5,"draft_n":4,"draft_n_accepted":3}}\n\n'
+                    body=body.replace(b'data: [DONE]',metrics+b'data: [DONE]')
                 mime='text/event-stream'
             else:
-                body=b'{"choices":[{"message":{"content":"Hi"}}]}';mime='application/json'
+                body=b'{"choices":[{"message":{"content":"Hi"}}],"usage":{"prompt_tokens":5,"completion_tokens":2},"timings":{"predicted_per_second":23.5,"draft_n":4,"draft_n_accepted":3}}';mime='application/json'
             self.send_response(200);self.send_header('Content-Type',mime);self.end_headers();self.wfile.write(body)
     with ThreadingHTTPServer(('127.0.0.1',0),Handler) as server:
         thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
@@ -195,5 +229,16 @@ with tempfile.TemporaryDirectory() as tmp:
         events=[json.loads(l) for l in p.stdout.splitlines()]
         assert ''.join(e['text'] for e in events[:-1] if e.get('event')=='delta')=='Hi'
         assert events[-1]['data']['text']=='Hi'
+        assert 'metrics' not in events[-1]['data']
+        for extra in ([],['--stream']):
+            p=subprocess.run([CLI,'server','chat','--port',port,'--model','local-fixture','--input','-','--metrics','--json',*extra],input=payload(prompt='Hello'),capture_output=True,timeout=12)
+            assert p.returncode==0,(p.stdout,p.stderr)
+            final=json.loads(p.stdout.splitlines()[-1])['data']
+            m=final['metrics']
+            assert isinstance(m.pop('elapsed_ms'),int)
+            assert m=={'prompt_tokens':5,'completion_tokens':2,'decode_tokens_per_second':23.5,'draft_tokens':4,'draft_accepted_tokens':3},m
+        p=subprocess.run([CLI,'server','chat','--port',port,'--model','local-fixture','--input','-','--metrics','--stream','--format','human'],input=payload(prompt='Hello'),capture_output=True,timeout=12)
+        assert p.returncode==0 and p.stdout==b'Hi\n',(p.stdout,p.stderr)
+        assert json.loads(p.stderr)['draft_accepted_tokens']==3
         server.shutdown();thread.join()
 print('Soma CLI subprocess contract PASS')

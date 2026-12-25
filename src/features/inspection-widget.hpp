@@ -49,6 +49,25 @@ public:
 		preflight_->setToolTip(
 			"Read current broadcast state and public audio inputs without a model or output changes.");
 		l->addWidget(preflight_);
+		auto *ledgerRow = new QHBoxLayout;
+		captureLedger_ = new QPushButton("Capture settings baseline", this);
+		captureLedger_->setObjectName("soma-inspect-ledger-capture");
+		captureLedger_->setToolTip(
+			"Capture a redacted live OBS settings snapshot in the local ledger. No model request or output change.");
+		driftLedger_ = new QPushButton("Check settings drift", this);
+		driftLedger_->setObjectName("soma-inspect-ledger-drift");
+		driftLedger_->setToolTip(
+			"Compare current live settings with the last proven-good ledger snapshot. Read-only.");
+		ledgerRow->addWidget(captureLedger_);
+		ledgerRow->addWidget(driftLedger_);
+		l->addLayout(ledgerRow);
+		ledgerStatus_ = new QLabel("Settings ledger: not checked", this);
+		ledgerStatus_->setObjectName("soma-inspect-ledger-status");
+		ledgerStatus_->setTextFormat(Qt::PlainText);
+		ledgerStatus_->setWordWrap(true);
+		l->addWidget(ledgerStatus_);
+		connect(captureLedger_, &QPushButton::clicked, this, [this] { captureLedgerBaseline(); });
+		connect(driftLedger_, &QPushButton::clicked, this, [this] { checkLedgerDrift(); });
 		auto *recordingRow = new QHBoxLayout;
 		probeLast_ = new QPushButton("Probe last recording", this);
 		probeLast_->setObjectName("soma-inspect-recording-last");
@@ -301,6 +320,13 @@ public:
 		sync();
 	}
 	void setRecordingHealth(Broadcast read) { recordingHealth_ = std::move(read); }
+	using LedgerBackend = std::function<QJsonObject(const QJsonObject &)>;
+	void setLedgerBackend(LedgerBackend backend)
+	{
+		ledger_ = std::move(backend);
+		refreshLedgerStatus();
+		sync();
+	}
 	void setRecordingProbeBackend(std::function<QString()> last, std::function<bool()> active)
 	{
 		lastRecording_ = std::move(last);
@@ -322,6 +348,7 @@ protected:
 	{
 		QWidget::showEvent(e);
 		refreshCatalog();
+		refreshLedgerStatus();
 	}
 	void hideEvent(QHideEvent *e) override
 	{
@@ -334,6 +361,96 @@ protected:
 	}
 
 private:
+	void refreshLedgerStatus()
+	{
+		if (!ledger_ || !ledgerStatus_)
+			return;
+		if (!runtime_->active()) {
+			ledgerStatus_->setText("Settings ledger: runtime unavailable.");
+			return;
+		}
+		const auto data = ledger_(QJsonObject{{QStringLiteral("op"), QStringLiteral("status")}});
+		if (data.contains(QStringLiteral("error"))) {
+			ledgerStatus_->setText("Settings ledger unavailable: " +
+					       data.value(QStringLiteral("error")).toString());
+			return;
+		}
+		const auto machines = data.value(QStringLiteral("machines")).toArray();
+		if (machines.isEmpty()) {
+			ledgerStatus_->setText("Settings ledger: no baseline captured yet.");
+			return;
+		}
+		const auto row = machines.at(0).toObject();
+		const auto latest = row.value(QStringLiteral("latest")).toObject();
+		const auto good = row.value(QStringLiteral("lastKnownGood"));
+		QString text = "Settings ledger: ";
+		if (good.isObject()) {
+			const auto entry = good.toObject();
+			text += "last proven good " + entry.value(QStringLiteral("capturedAt")).toString() + " (" +
+				entry.value(QStringLiteral("classification")).toString() + "); ";
+		} else {
+			text += "no proven-good snapshot yet; ";
+		}
+		if (!latest.isEmpty())
+			text += "latest " + latest.value(QStringLiteral("capturedAt")).toString() + " (" +
+				latest.value(QStringLiteral("classification")).toString() + ")";
+		else
+			text += "no snapshots";
+		ledgerStatus_->setText(text);
+	}
+	bool ledgerReady() const
+	{
+		return runtime_->active() && ledger_ && bool(broadcast_) && obs_initialized() && !pending_;
+	}
+	void captureLedgerBaseline()
+	{
+		if (!ledgerReady())
+			return;
+		const auto result =
+			ledger_(QJsonObject{{QStringLiteral("op"), QStringLiteral("capture")},
+					    {QStringLiteral("reason"), QStringLiteral("inspection-baseline")}});
+		if (result.contains(QStringLiteral("error")) || !result.value(QStringLiteral("ok")).toBool()) {
+			const auto error = result.value(QStringLiteral("error")).toString();
+			ledgerStatus_->setText("Settings ledger capture failed: " +
+					       (error.isEmpty() ? QStringLiteral("unknown error") : error));
+			return;
+		}
+		ledgerStatus_->setText("Settings ledger: captured " +
+				       result.value(QStringLiteral("classification")).toString() + " at " +
+				       result.value(QStringLiteral("capturedAt")).toString());
+		sync();
+	}
+	void checkLedgerDrift()
+	{
+		if (!ledgerReady())
+			return;
+		const auto result = ledger_(QJsonObject{{QStringLiteral("op"), QStringLiteral("diff")},
+							{QStringLiteral("which"), QStringLiteral("good")}});
+		if (result.contains(QStringLiteral("error"))) {
+			ledgerStatus_->setText("Settings drift check failed: " +
+					       result.value(QStringLiteral("error")).toString());
+			return;
+		}
+		const auto classification = result.value(QStringLiteral("classification")).toString();
+		if (classification == QLatin1String("MATCH")) {
+			ledgerStatus_->setText("Settings drift: MATCH vs last proven good (" +
+					       result.value(QStringLiteral("baselineCapturedAt")).toString() + ").");
+			return;
+		}
+		const auto count = result.value(QStringLiteral("differenceCount")).toInt();
+		QStringList paths;
+		for (const auto &entry : result.value(QStringLiteral("differences")).toArray()) {
+			if (paths.size() >= 3)
+				break;
+			const auto row = entry.toObject();
+			paths.append(row.value(QStringLiteral("path")).toString() + QLatin1Char(' ') +
+				     row.value(QStringLiteral("change")).toString());
+		}
+		ledgerStatus_->setText(QStringLiteral("Settings drift: DRIFT, %1 change(s): %2%3")
+					       .arg(count)
+					       .arg(paths.join(QStringLiteral(", ")))
+					       .arg(count > paths.size() ? QStringLiteral(", ...") : QString()));
+	}
 	QJsonObject captureProduction() const
 	{
 		return soma::production_snapshot(broadcast_(), soma::audio_targets(), logReport_,
@@ -588,6 +705,8 @@ private:
 		const bool active = runtime_->active() && selected();
 		const bool production = runtime_->active() && !selected() && bool(broadcast_) && obs_initialized();
 		preflight_->setEnabled(runtime_->active() && bool(broadcast_) && obs_initialized() && !pending_);
+		captureLedger_->setEnabled(ledgerReady());
+		driftLedger_->setEnabled(ledgerReady());
 		probeLast_->setEnabled(canProbe() && bool(lastRecording_));
 		probeFile_->setEnabled(canProbe());
 		clearProbe_->setEnabled(!pending_ && (mediaProbe_.busy() || !probeReport_.isEmpty()));
@@ -720,6 +839,9 @@ private:
 	QLabel *countdown_;
 	QPlainTextEdit *preview_, *answer_, *summary_;
 	QPushButton *inspect_, *prepare_, *send_, *preflight_;
+	QPushButton *captureLedger_, *driftLedger_;
+	QLabel *ledgerStatus_;
+	LedgerBackend ledger_;
 	QPushButton *pasteLog_, *openLog_, *clearLog_, *latestLog_, *previousLog_, *openCrash_;
 	QString logDirectory_;
 	QJsonObject logReport_;

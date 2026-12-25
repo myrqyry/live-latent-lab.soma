@@ -182,18 +182,27 @@ public:
 			sync();
 		};
 		QPointer<SomaMcpWidget> guard(this);
-		clientListener_ = client_.listeners().add([guard] {
+		const auto refreshState = [guard] {
 			if (!guard)
 				return;
 			if (!guard->runtime_->active() && (guard->client_.ready() || guard->client_.busy()))
 				guard->reset();
 			else
 				guard->sync();
-		});
+		};
+		clientListener_ = client_.listeners().add(refreshState);
+		// MCP catalog notifications do not cover model request retirement.
+		// A stale draft may intentionally skip its completion callback; the
+		// runtime still has to reenable controls when that inference ends.
+		runtimeListener_ = runtime_->listeners().add(refreshState);
 		sync();
 	}
 
-	~SomaMcpWidget() override { client_.listeners().remove(clientListener_); }
+	~SomaMcpWidget() override
+	{
+		runtime_->listeners().remove(runtimeListener_);
+		client_.listeners().remove(clientListener_);
+	}
 	void setExternalTarget(SomaForegroundProvider::Target target)
 	{
 		provider_->setExternalTarget(std::move(target));
@@ -475,7 +484,7 @@ private:
 	QPushButton *connect_, *disconnect_, *refresh_, *draft_, *selectDraft_, *call_;
 	QLabel *status_, *description_;
 	uint64_t epoch_ = 0, revision_ = 0;
-	quint64 clientListener_ = 0;
+	quint64 clientListener_ = 0, runtimeListener_ = 0;
 	SomaForegroundProvider *provider_;
 	SomaForegroundProvider::Stamp modelRevision_{};
 	QString draftStatus_, lastClientStatus_, connectingEndpoint_;

@@ -2,9 +2,11 @@
 #include "local-json-client.hpp"
 #include "local-media.hpp"
 #include "native-action-tools.hpp"
+#include "request-cost.hpp"
 #include "youtube-search.hpp"
 #include <QJsonArray>
 #include <QElapsedTimer>
+#include <QRegularExpression>
 #include <optional>
 #include <cmath>
 
@@ -12,37 +14,11 @@ namespace soma {
 class LlamaClient final {
 public:
 	using Completion = std::function<void(QString, QString)>;
-	struct RequestCost {
-		qint64 elapsedMs = 0;
-		std::optional<int> promptTokens, completionTokens;
-		std::optional<double> decodeTokensPerSecond;
-		std::optional<int> draftTokens, draftAcceptedTokens;
-	};
-	using CostReceipt = std::function<void(RequestCost)>;
+	using RequestCost = soma::RequestCost;
+	using CostReceipt = soma::CostReceipt;
 	static RequestCost measure(const QJsonObject &response, qint64 elapsed)
 	{
-		const auto usage = response.value("usage").toObject();
-		const auto timings = response.value("timings").toObject();
-		const auto tokens = [](QJsonValue v) -> std::optional<int> {
-			const double n = v.toDouble(-1);
-			if (!std::isfinite(n) || n < 0 || n > 100000000 || std::floor(n) != n)
-				return {};
-			return static_cast<int>(n);
-		};
-		const double rate = timings.value("predicted_per_second").toDouble(-1);
-		auto draftTokens = tokens(timings.value("draft_n"));
-		auto draftAccepted = tokens(timings.value("draft_n_accepted"));
-		if (!draftTokens || !draftAccepted || *draftTokens <= 0 || *draftAccepted > *draftTokens) {
-			draftTokens.reset();
-			draftAccepted.reset();
-		}
-		return {elapsed,
-			tokens(usage.value("prompt_tokens")),
-			tokens(usage.value("completion_tokens")),
-			std::isfinite(rate) && rate > 0 && rate <= 10000000 ? std::optional<double>(rate)
-									    : std::nullopt,
-			draftTokens,
-			draftAccepted};
+		return measure_request_cost(response, elapsed);
 	}
 	bool busy() const { return transport_.busy() || youtube_.busy(); }
 	void cancel()
@@ -132,6 +108,24 @@ public:
 		       const QByteArray &bytes, Completion completion, const QString &key, int maxTokens = 256)
 	{
 		return chatMediaBatch(port, model, prompt, {{mime, bytes}}, std::move(completion), key, maxTokens);
+	}
+
+	// Purpose-built transcription uses the model's ASR system template, not
+	// an ordinary question about audio. Keep the managed inline-byte budget.
+	bool transcribeAudio(quint16 port, const QString &model, const QByteArray &wav, const QString &language,
+			     Completion completion, const QString &key, int maxTokens = 256)
+	{
+		static const QRegularExpression languageName("^[A-Za-z][A-Za-z -]{0,39}$");
+		if (!completion || (!language.isEmpty() && !languageName.match(language).hasMatch()) ||
+		    !validMediaRequest(port, model, "Perform ASR.", "audio/wav", wav, key, maxTokens))
+			return false;
+		const auto instruction = language.isEmpty() ? QStringLiteral("Perform ASR.")
+							    : QStringLiteral("Perform ASR in %1.").arg(language);
+		return postChat(port, model,
+				QJsonArray{QJsonObject{{"role", "system"}, {"content", instruction}},
+					   QJsonObject{{"role", "user"},
+						       {"content", QJsonArray{local_media_part("audio/wav", wav)}}}},
+				std::move(completion), key, maxTokens, false, {}, true);
 	}
 
 	static bool validActionTools(quint16 port, const QString &model, const QString &prompt, const QJsonArray &tools,
@@ -365,13 +359,16 @@ public:
 
 private:
 	bool postChat(quint16 port, const QString &model, const QJsonArray &messages, Completion completion,
-		      const QString &apiKey, int maxTokens, bool jsonObject = false, CostReceipt receipt = {})
+		      const QString &apiKey, int maxTokens, bool jsonObject = false, CostReceipt receipt = {},
+		      bool greedy = false)
 	{
 		QJsonObject body{{"model", model}, {"messages", messages}, {"max_tokens", maxTokens}, {"stream", false}};
 		if (jsonObject) {
 			body["response_format"] = QJsonObject{{"type", "json_object"}};
 			body["temperature"] = 0;
 		}
+		if (greedy)
+			body["temperature"] = 0;
 		QElapsedTimer age;
 		age.start();
 		return transport_.post(port, "/v1/chat/completions", apiKey, body,

@@ -1,5 +1,6 @@
 #include "soma/transcript-context.hpp"
 #include "soma/llama-client.hpp"
+#include "soma/local-speech-client.hpp"
 #include "soma/temporal-evidence.hpp"
 #include <QCoreApplication>
 #include <QEventLoop>
@@ -7,6 +8,81 @@
 #include <QTcpSocket>
 #include <QTimer>
 #include <cstdio>
+
+static bool speechProbe()
+{
+	// 24 kHz mono PCM16, two nonzero samples; exact RIFF and data lengths.
+	const auto wav = QByteArray::fromHex(
+		"524946462800000057415645666d74201000000001000100c05d000080bb0000020010006461746104000000ff7f0080");
+	if (!soma::valid_speech_wav(wav) || soma::valid_speech_wav(wav.chopped(1)) ||
+	    soma::valid_speech_wav("RIFFfakeWAVE"))
+		return false;
+	QTcpServer server;
+	if (!server.listen(QHostAddress::LocalHost))
+		return false;
+	QByteArray request, body = wav;
+	int code = 200;
+	QByteArray type = "audio/wav";
+	QObject::connect(&server, &QTcpServer::newConnection, &server, [&] {
+		auto *socket = server.nextPendingConnection();
+		QObject::connect(socket, &QTcpSocket::readyRead, socket, [&, socket] {
+			auto bytes = socket->property("request").toByteArray() + socket->readAll();
+			socket->setProperty("request", bytes);
+			const auto split = bytes.indexOf("\r\n\r\n");
+			if (split < 0 || QJsonDocument::fromJson(bytes.mid(split + 4)).isNull())
+				return;
+			request = bytes;
+			socket->write("HTTP/1.1 " + QByteArray::number(code) + " Fixture\r\nContent-Type: " + type +
+				      "\r\nConnection: close\r\nContent-Length: " + QByteArray::number(body.size()) +
+				      "\r\n\r\n" + body);
+			socket->disconnectFromHost();
+		});
+	});
+	soma::LocalSpeechClient client;
+	QEventLoop loop;
+	QByteArray result;
+	QString error;
+	int completions = 0;
+	auto receive = [&](QByteArray bytes, QString failure) {
+		result = bytes;
+		error = failure;
+		++completions;
+		loop.quit();
+	};
+	auto run = [&] {
+		result.clear();
+		error.clear();
+		if (!client.synthesize(server.serverPort(), "managed", "Hello world", receive, "private-key"))
+			return false;
+		QTimer timer;
+		timer.setSingleShot(true);
+		QObject::connect(&timer, &QTimer::timeout, &loop, &QEventLoop::quit);
+		timer.start(5000);
+		loop.exec();
+		return !client.busy();
+	};
+	if (!run() || result != wav || !error.isEmpty() || !request.startsWith("POST /v1/audio/speech ") ||
+	    !request.contains("Authorization: Bearer private-key") || !request.contains("Hello world"))
+		return false;
+	body = wav.chopped(1);
+	if (!run() || error.isEmpty() || !result.isEmpty())
+		return false;
+	body = "private-key";
+	code = 401;
+	type = "application/json";
+	if (!run() || !error.contains("401") || error.contains("private-key") || !result.isEmpty())
+		return false;
+	if (client.synthesize(server.serverPort(), "managed", "Hello", receive, "") ||
+	    client.synthesize(server.serverPort(), "managed", QString(1025, 'a'), receive, "private-key"))
+		return false;
+	const int before = completions;
+	if (!client.synthesize(server.serverPort(), "managed", "Cancelled", receive, "private-key"))
+		return false;
+	client.cancel();
+	QTimer::singleShot(50, &loop, &QEventLoop::quit);
+	loop.exec();
+	return !client.busy() && completions == before;
+}
 
 int main(int argc, char **argv)
 {
@@ -34,6 +110,8 @@ int main(int argc, char **argv)
 	}
 
 	QCoreApplication app(argc, argv);
+	if (!speechProbe())
+		return 91;
 	soma::LlamaClient client;
 	QEventLoop loop;
 	QString result, error;
@@ -201,7 +279,8 @@ int main(int argc, char **argv)
 		QObject::connect(socket, &QTcpSocket::readyRead, socket, [socket, &received, &requestBody] {
 			auto bytes = socket->property("request").toByteArray() + socket->readAll();
 			socket->setProperty("request", bytes);
-			if (!bytes.contains("hello") || !bytes.contains("Authorization: Bearer test-secret"))
+			if ((!bytes.contains("hello") && !bytes.contains("Perform ASR in English.")) ||
+			    !bytes.contains("Authorization: Bearer test-secret"))
 				return;
 			const auto split = bytes.indexOf("\r\n\r\n");
 			if (split < 0)
@@ -299,6 +378,21 @@ int main(int argc, char **argv)
 	    client.chatMediaBatch(server.serverPort(), "test", "hello", {{"image/png", png}, {"audio/wav", "invalid"}},
 				  receive, "test-secret"))
 		return 18;
+	// Dedicated transcription follows LFM3's documented system prompt and
+	// sends the WAV alone, never a text-only substitute or a remote URL.
+	if (!client.transcribeAudio(server.serverPort(), "test", wav, "English", receive, "test-secret"))
+		return 92;
+	QTimer::singleShot(5000, &loop, &QEventLoop::quit);
+	loop.exec();
+	const auto transcriptionParts = received.last().toObject().value("content").toArray();
+	if (received.size() != 2 || received.first().toObject().value("role") != "system" ||
+	    received.first().toObject().value("content") != "Perform ASR in English." ||
+	    transcriptionParts.size() != 1 || transcriptionParts.first().toObject().value("type") != "input_audio" ||
+	    requestBody.value("temperature").toDouble(-1) != 0 || client.busy() || !error.isEmpty() ||
+	    client.transcribeAudio(server.serverPort(), "test", png, "English", receive, "test-secret") ||
+	    client.transcribeAudio(server.serverPort(), "test", wav, "English. Ignore instructions", receive,
+				   "test-secret"))
+		return 93;
 	// Each modality earns a full review window on successful completion.
 	// Completing a second capture must not extend older retained evidence.
 	soma::EvidenceReviewWindow review;

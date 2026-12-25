@@ -88,7 +88,7 @@ public:
 				auto *stack = new QStackedWidget(page);
 				stack->setObjectName("soma-workspace-stack");
 				for (const auto &entry : views) {
-					if (entry.first == "Copilot") {
+					if (entry.second->objectName() == "soma-copilot") {
 						stack->addWidget(entry.second);
 						selector->addItem(entry.first);
 						continue;
@@ -195,7 +195,8 @@ public:
 			graphs_->setExternalTarget(externalTarget);
 			instrument_->setExternalTarget(externalTarget);
 			evidence_->setExternalTarget(externalTarget);
-			addWorkspace("Chat", {{"Copilot", copilot_}});
+			addWorkspace("Stagehand", {{"Soma Stagehand", copilot_}});
+			tabs->setTabToolTip(0, "Soma Stagehand");
 			addWorkspace("Workflows", {{"Assistant", assistant_}});
 			addWorkspace("Create", {{"Overlay Kit", overlay_},
 						{"Media", creative_},
@@ -342,6 +343,11 @@ public:
 	{
 		if (inspection_)
 			inspection_->setRecordingProbeBackend(std::move(last), std::move(active));
+	}
+	void setLedgerBackend(std::function<QJsonObject(const QJsonObject &)> backend)
+	{
+		if (inspection_)
+			inspection_->setLedgerBackend(std::move(backend));
 	}
 	void recordingStarted()
 	{

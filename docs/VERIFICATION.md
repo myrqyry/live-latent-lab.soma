@@ -1,5 +1,38 @@
 # Verification and release boundaries
 
+## Unified source qualification
+
+The Linux OpenCV/CLI-enabled configuration registers 31 tests and passes all
+31 against the production module and CLI. The isolated staged OBS host probe
+exercises reviewed native scene actions, the Stagehand conversation,
+MCP discovery and invocation review, local memory, diagnostics and scoped
+agent suggestions using deterministic provider fixtures. A real native ledger
+snapshot captured through Inspect detects an actual synthetic input mute
+change; restoring the input returns MATCH. A plain observed capture does not
+advance the proven-good pointer. Canary receipt binding and redaction are
+covered by the ledger and CLI contracts; the desktop probe does not record a
+new canary video.
+
+The stream reader shares bounded typed cost receipts with CLI and managed
+generation, preserves epoch fencing across reentrant callbacks, rejects
+malformed streams, and omits the CLI metrics envelope on failed requests.
+The managed speech lifecycle publishes start and terminal notifications even
+for a rejected response; retired MCP draft controls reenable when inference
+completes without dispatching a stale tool invocation. Both regressions are
+covered by the dispatch and native desktop checks respectively.
+
+The source archive privacy fixture and layout tests pass in both checkouts,
+and all 254 tracked source, test, script, data and build configuration files
+match byte-for-byte. Native execution was on the public checkout with the
+same source/build configuration rather than a redundant second build.
+The isolated module uses the same ELF build ID as the compiled binary;
+CMake removes its build runpath at staging.
+
+No live output, recording or plugin installation is changed. Real model
+speech/ASR integration has earlier narrow qualification, but this checkpoint
+does not repeat a live microphone, GPU model inference or Windows/macOS
+hosted build. Live ledger GPU facts remain uncollected.
+
 This document preserves chronological, environment-scoped verification
 checkpoints. Test counts and source revisions describe the particular
 qualification recorded in each section; they are not universal claims

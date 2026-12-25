@@ -93,7 +93,7 @@ static bool chatMontage(QMainWindow *main, QTabWidget *tabs, QListWidget *list)
 			socket->disconnectFromHost();
 		});
 	});
-	somaSelectView(tabs, "Copilot");
+	somaSelectView(tabs, "Soma Stagehand");
 	for (auto *w = tabs->parentWidget(); w; w = w->parentWidget())
 		if (auto *dock = qobject_cast<QDockWidget *>(w)) {
 			dock->setFloating(true);

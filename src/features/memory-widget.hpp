@@ -12,6 +12,26 @@
 #include <QVBoxLayout>
 #include <QWidget>
 
+inline QString somaEmbeddingMediaStartReason(bool active, bool busy, bool hasTarget, bool hasProjector, bool permits,
+					     const QString &mime, bool checkMime = true)
+{
+	if (!active)
+		return "Soma is shutting down.";
+	if (!hasTarget)
+		return "Start an embedding model in Models first.";
+	if (!hasProjector)
+		return "The selected embedding model has no multimodal projector.";
+	if (busy)
+		return "Wait for the current embedding request.";
+	if (checkMime) {
+		if (mime.isEmpty())
+			return "Choose a readable PNG, JPEG or WAV file.";
+		if (!permits)
+			return "This embedding model does not declare support for that media type.";
+	}
+	return {};
+}
+
 class SomaMemoryWidget final : public QWidget {
 public:
 	struct Target {
@@ -134,10 +154,13 @@ public:
 		media->setObjectName("soma-embedding-media-test");
 		layout->addWidget(media);
 		connect(media, &QPushButton::clicked, this, [=] {
-			if (!runtime_->embeddingModel().target() || runtime_->embeddingBusy() ||
-			    !runtime_->embeddingModel().target()->projectorConfigured) {
-				embeddingResult->setPlainText(
-					"Start an embedding model with its local multimodal projector first.");
+			const auto &embedding = runtime_->embeddingModel();
+			const auto target = embedding.target();
+			const QString early = somaEmbeddingMediaStartReason(
+				runtime_->active(), runtime_->embeddingBusy(), target.has_value(),
+				target && target->projectorConfigured, false, QString(), false);
+			if (!early.isEmpty()) {
+				embeddingResult->setPlainText(early);
 				return;
 			}
 			const auto path = QFileDialog::getOpenFileName(this, "Select a small local image or WAV", {},
@@ -155,6 +178,14 @@ public:
 				       : bytes.startsWith(QByteArray::fromHex("ffd8ff"))         ? "image/jpeg"
 				       : bytes.startsWith("RIFF")                                ? "audio/wav"
 												 : QString{};
+			const QString reason =
+				somaEmbeddingMediaStartReason(runtime_->active(), runtime_->embeddingBusy(),
+							      target.has_value(), target && target->projectorConfigured,
+							      !mime.isEmpty() && target->media.permits(mime), mime);
+			if (!reason.isEmpty()) {
+				embeddingResult->setPlainText(reason);
+				return;
+			}
 			if (runtime_->embedManagedMedia(mime, bytes, [embeddingResult](QJsonObject r, QString e) {
 				    auto v = r.value("data").toArray();
 				    embeddingResult->setPlainText(
@@ -167,10 +198,12 @@ public:
 									   .toArray()
 									   .size())
 						    : e);
-			    }))
+			    })) {
 				embeddingResult->setPlainText("Embedding selected media locally…");
-			else
-				embeddingResult->setPlainText("Media unsupported, model unavailable or busy.");
+			} else {
+				embeddingResult->setPlainText(
+					"Embedding could not start; check the embedding model and server.");
+			}
 		});
 		auto busy = [=](bool active) {
 			const bool keyValid = soma::MemoryClient::valid_key(key->text());

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Explicit CPU qualification using synthetic local media and existing model files.
+# Explicit CPU (default) or GPU qualification using synthetic local media.
 set -euo pipefail
-if [[ $# != 4 || ( "$4" != vision && "$4" != audio ) ]]; then
- echo "Usage: $0 LLAMA_SERVER MODEL_GGUF PROJECTOR_GGUF vision|audio" >&2;exit 2
+if [[ $# != 4 || ( "$4" != vision && "$4" != audio && "$4" != voice ) ]]; then
+ echo "Usage: $0 LLAMA_SERVER MODEL_GGUF PROJECTOR_GGUF vision|audio|voice" >&2;exit 2
 fi
 root=$(cd "$(dirname "$0")/.." && pwd)
-work=$(mktemp -d /tmp/soma-vlm.XXXXXX)
+work=$(mktemp -d "${TMPDIR:-/tmp}/soma-vlm.XXXXXX")
 echo "Evidence: $work"
 python3 - "$work" <<'PY'
 import pathlib,struct,sys,zlib
@@ -17,7 +17,7 @@ for name,rgb in [('red',(255,0,0)),('blue',(0,0,255))]:
  png+=chunk(b'IDAT',zlib.compress((b'\0'+bytes(rgb)*128)*128))+chunk(b'IEND',b'')
  (root/(name+'.png')).write_bytes(png)
 PY
-if [[ "$4" == audio ]]; then
+if [[ "$4" == audio || "$4" == voice ]]; then
  for word in mango orchid; do
    espeak-ng -w "$work/raw.wav" "The password is $word."
    ffmpeg -nostdin -hide_banner -loglevel error -i "$work/raw.wav" -ar 16000 -ac 1 "$work/$word.wav"
@@ -25,4 +25,9 @@ if [[ "$4" == audio ]]; then
  done
 fi
 c++ -std=c++17 -O1 -fPIC -I"$root/src" "$root/tests/verify-multimodal-generation.cpp" -I/usr/local/include/obs $(pkg-config --cflags --libs Qt6Core Qt6Network) -L/usr/local/lib -lobs -o "$work/probe"
-CUDA_VISIBLE_DEVICES="" timeout 240 "$work/probe" "$(realpath "$1")" "$(realpath "$2")" "$(realpath "$3")" "$work" "$4" 2>&1 | tee "$work/result.log"
+# An explicit positive GPU request preserves the caller's device selection.
+# The native probe validates both numeric limits before starting a model.
+if [[ "${SOMA_PROBE_GPU_LAYERS:-0}" == 0 ]]; then
+ export CUDA_VISIBLE_DEVICES=""
+fi
+timeout 240 "$work/probe" "$(realpath "$1")" "$(realpath "$2")" "$(realpath "$3")" "$work" "$4" 2>&1 | tee "$work/result.log"

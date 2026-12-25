@@ -38,12 +38,13 @@ inline bool tty()
 	return isatty(STDOUT_FILENO) != 0;
 #endif
 }
-inline const QSet<QString> valueFlags{"--format", "--fields", "--limit",   "--cursor",    "--input",   "--config-dir",
-				      "--dir",    "--file",   "--view",    "--platform",  "--channel", "--url",
-				      "--port",   "--model",  "--key-env", "--max-tokens"};
+inline const QSet<QString> valueFlags{"--format",     "--fields", "--limit",  "--cursor", "--input",
+				      "--config-dir", "--dir",    "--file",   "--view",   "--platform",
+				      "--channel",    "--url",    "--port",   "--model",  "--key-env",
+				      "--max-tokens", "--which",  "--reason", "--canary", "--machine"};
 inline const QSet<QString> boolFlags{"--json",   "--pretty",   "--no-color", "--dry-run", "--yes",
 				     "--force",  "--help",     "-h",         "--version", "-V",
-				     "--latest", "--previous", "--hosted",   "--stream"};
+				     "--latest", "--previous", "--hosted",   "--stream",  "--metrics"};
 struct Command {
 	QString group, sub;
 	int operands;
@@ -83,8 +84,18 @@ inline const QList<Command> commands{
 	{"overlay", "url", 0, {"--view", "--platform", "--channel", "--hosted", "--input"}, {}},
 	{"overlay", "patch", 0, {"--url", "--input"}, {}},
 	{"server", "models", 0, {"--port", "--key-env"}, {"id"}, false, false, true},
-	{"server", "chat", 0, {"--port", "--model", "--key-env", "--stream", "--max-tokens", "--input"}, {}},
-	{"server", "mcp-list", 0, {"--url"}, {"*"}, false, false, true}};
+	{"server",
+	 "chat",
+	 0,
+	 {"--port", "--model", "--key-env", "--stream", "--metrics", "--max-tokens", "--input"},
+	 {}},
+	{"server", "mcp-list", 0, {"--url"}, {"*"}, false, false, true},
+	{"ledger", "status", 0, {}, {}, false, false, false},
+	{"ledger", "show", 0, {"--which", "--machine"}, {}, false, false, false},
+	{"ledger", "verify", 0, {}, {}, false, false, false},
+	{"ledger", "capture", 0, {"--input", "--reason", "--canary"}, {}, true, false, false},
+	{"ledger", "diff", 0, {"--input", "--which", "--machine"}, {}, false, false, false},
+	{"ledger", "canary", 0, {"--input"}, {}, true, false, false}};
 inline QJsonArray jsonStrings(const QStringList &l)
 {
 	return QJsonArray::fromStringList(l);
@@ -218,7 +229,7 @@ inline QStringList allowed(const Command &c)
 {
 	QStringList result = c.flags;
 	if (c.group == "models" || c.group == "agents" || c.group == "skills" || c.group == "workflows" ||
-	    c.group == "diagnose")
+	    c.group == "diagnose" || c.group == "ledger")
 		result << "--config-dir";
 	if (c.mutation)
 		result << "--dry-run";
@@ -251,6 +262,10 @@ inline QJsonObject inputSpec(const Command &c)
 		return {{"format", "json_object"},
 			{"max_bytes", 8192},
 			{"settings_from", "overlay options --view chat|wall"}};
+	if (c.group == "ledger")
+		return {{"format", "json_object"},
+			{"max_bytes", 524288},
+			{"secret_handling", "redacted before persistence; secret markers refused"}};
 	QJsonObject fields;
 	QStringList required;
 	if (c.group == "models") {

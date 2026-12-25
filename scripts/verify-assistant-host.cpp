@@ -593,6 +593,73 @@ bool evidenceControls(QMainWindow *main, obs_sceneitem_t *item)
 	obs_source_remove(mic);
 	return true;
 }
+// This runs in the isolated native OBS host, against the registered
+// production ledger backend rather than the widget's callback fixture.
+bool liveLedgerProof(QMainWindow *main, obs_source_t *input)
+{
+	using LedgerFn = bool (*)(obs_data_t *, obs_data_t *);
+	auto *module = obs_get_module("live-latent-lab-soma");
+	auto ledger = module ? reinterpret_cast<LedgerFn>(os_dlsym(obs_get_module_lib(module), "soma_ledger_v1"))
+			     : nullptr;
+	auto *capture = main->findChild<QPushButton *>("soma-inspect-ledger-capture");
+	auto *drift = main->findChild<QPushButton *>("soma-inspect-ledger-drift");
+	auto *status = main->findChild<QLabel *>("soma-inspect-ledger-status");
+	if (!ledger || !capture || !drift || !status || !capture->isEnabled() || !drift->isEnabled())
+		return false;
+	auto invoke = [&](const char *op, const char *which = "", bool expected = true) -> QJsonObject {
+		std::unique_ptr<obs_data_t, decltype(&obs_data_release)> request(obs_data_create(), obs_data_release),
+			response(obs_data_create(), obs_data_release);
+		obs_data_set_int(request.get(), "version", 1);
+		obs_data_set_string(request.get(), "op", op);
+		obs_data_set_string(request.get(), "which", which);
+		if (!ledger(request.get(), response.get()) || obs_data_get_int(response.get(), "version") != 1 ||
+		    obs_data_get_bool(response.get(), "ok") != expected)
+			return {};
+		if (!expected)
+			return {{"error", QString::fromUtf8(obs_data_get_string(response.get(), "error"))}};
+		return QJsonDocument::fromJson(obs_data_get_string(response.get(), "result")).object();
+	};
+	const auto initial = invoke("status");
+	const auto inventory = invoke("inventory").value("inventory").toObject();
+	const auto video = inventory.value("obs").toObject().value("video").toObject();
+	bool hasFixture = false;
+	for (const auto value : inventory.value("audio_inputs").toArray()) {
+		const auto row = value.toObject();
+		if (row.value("name") == "Preflight audio fixture" && row.value("muted").toBool() &&
+		    row.value("linear_gain").toDouble() == 0.5)
+			hasFixture = true;
+	}
+	if (initial.isEmpty() || initial.value("initialized").toBool() || inventory.size() != 3 ||
+	    video.value("base_width").toInt() <= 0 || !hasFixture)
+		return false;
+	capture->click();
+	const auto shown = invoke("show", "latest");
+	const auto matched = invoke("diff", "latest");
+	if (!status->text().contains("captured observed") || shown.value("classification") != "observed" ||
+	    matched.value("classification") != "MATCH" || invoke("show", "good", false).isEmpty())
+		return false;
+	// The proof changes only the synthetic input, then restores it.
+	obs_source_set_muted(input, false);
+	const auto changed = invoke("diff", "latest");
+	obs_source_set_muted(input, true);
+	const auto restored = invoke("diff", "latest");
+	const auto verified = invoke("verify");
+	bool muteChange = false;
+	for (const auto value : changed.value("differences").toArray()) {
+		const auto row = value.toObject();
+		if (row.value("path").toString().contains("audio_inputs") &&
+		    row.value("path").toString().endsWith("muted"))
+			muteChange = true;
+	}
+	drift->click();
+	const bool ok = changed.value("classification") == "DRIFT" && muteChange &&
+			restored.value("classification") == "MATCH" && verified.value("ok").toBool() &&
+			verified.value("count").toInt() == 1 && status->text().contains("Settings drift check failed");
+	fprintf(stderr,
+		"Live settings ledger: %s native capture, exact mute drift/restoration, no false proven baseline\n",
+		ok ? "PASS" : "FAIL");
+	return ok;
+}
 bool productionPreflightControls(QMainWindow *main)
 {
 	auto *tabs = main->findChild<QTabWidget *>("soma-workspaces");
@@ -637,6 +704,10 @@ bool productionPreflightControls(QMainWindow *main)
 	if (!waitFor([&] { return preflight->isVisible() && preflight->isEnabled(); }, 2000)) {
 		fprintf(stderr, "Preflight: not visible or disabled (visible=%d enabled=%d)\n", preflight->isVisible(),
 			preflight->isEnabled());
+		return false;
+	}
+	if (!liveLedgerProof(main, input.get())) {
+		fprintf(stderr, "Live settings ledger native proof failed\n");
 		return false;
 	}
 	preflight->click();
@@ -2521,7 +2592,7 @@ bool contextualActionControls(QMainWindow *main)
 	auto *remove = main->findChild<QToolButton *>("soma-copilot-remove-image");
 	if (!copilot || !composer || !send || !remove || main->findChild<QAction *>("soma-copilot-perception"))
 		return false;
-	somaSelectView(tabs, "Copilot");
+	somaSelectView(tabs, "Soma Stagehand");
 	// The producer is running, but Soma's optional collector is stopped.
 	ok = !stop->isEnabled() && !remove->isVisible();
 	if (ok) {
@@ -2830,12 +2901,19 @@ bool copilotNavigation(QTabWidget *tabs, QWidget *copilot, QPlainTextEdit *compo
 	press(search, Qt::Key_Up);
 	if (results->currentRow() != 0)
 		return false;
+	search->setText("soma stagehand");
+	if (results->count() != 1 || results->currentItem()->data(Qt::UserRole).toString() != "Soma Stagehand")
+		return false;
+	press(search, Qt::Key_Return);
+	if (palette->isVisible() || somaCurrentView(tabs) != "Soma Stagehand")
+		return false;
+	button->click();
 	search->setText("not a real view");
 	press(search, Qt::Key_Return);
-	if (results->count() || !palette->isVisible() || somaCurrentView(tabs) != "Copilot")
+	if (results->count() || !palette->isVisible() || somaCurrentView(tabs) != "Soma Stagehand")
 		return false;
 	press(search, Qt::Key_Escape);
-	if (palette->isVisible() || somaCurrentView(tabs) != "Copilot")
+	if (palette->isVisible() || somaCurrentView(tabs) != "Soma Stagehand")
 		return false;
 	composer->window()->activateWindow();
 	composer->setFocus();
@@ -2850,7 +2928,7 @@ bool copilotNavigation(QTabWidget *tabs, QWidget *copilot, QPlainTextEdit *compo
 		return false;
 	press(search, Qt::Key_Return);
 	const bool ok = !palette->isVisible() && somaCurrentView(tabs) == "Inspect" &&
-			somaSelectView(tabs, "Copilot") &&
+			somaSelectView(tabs, "Soma Stagehand") &&
 			composer->toPlainText() == "Keep the draft across navigation";
 	composer->clear();
 	fprintf(stderr, "COPILOT_NAVIGATION available=1 keyboard=%d\n", ok);
@@ -2867,7 +2945,7 @@ bool copilotControls(QMainWindow *main, obs_scene_t *scene)
 	if (!tabs || !copilot || !composer || !send || !messages || !modelMenu)
 		return false;
 	const auto previous = somaCurrentView(tabs);
-	somaSelectView(tabs, "Copilot");
+	somaSelectView(tabs, "Soma Stagehand");
 	QDockWidget *chatDock = nullptr;
 	for (auto *w = tabs->parentWidget(); w; w = w->parentWidget())
 		if (auto *dock = qobject_cast<QDockWidget *>(w)) {

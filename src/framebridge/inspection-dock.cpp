@@ -817,10 +817,10 @@ public:
 		connect(compareB_, &QPushButton::clicked, this, [this] { openComparison(); });
 		connect(clearA_, &QPushButton::clicked, this, [this] { clearComparison(); });
 		updateComparisonControls();
-		share_ = new QCheckBox("Allow Copilot to read selected region statistics");
+		share_ = new QCheckBox("Allow Stagehand to read selected region statistics");
 		share_->setObjectName("soma-visual-share-region");
 		share_->setToolTip(
-			"Session-only grant: source identity, ROI coordinates and numeric color statistics. Copilot may propose a watcher from this region; saving requires separate approval. No raw pixels are sent.");
+			"Session-only grant: source identity, ROI coordinates and numeric color statistics. Stagehand may propose a watcher from this region; saving requires separate approval. No raw pixels are sent.");
 		share_->setEnabled(false);
 		layout->addWidget(share_);
 		auto *group = new QGroupBox("Visual watchers");
@@ -1222,7 +1222,7 @@ public:
 			guard->pool_->stop();
 			guard->refreshWatchers();
 			guard->watcherList_->setCurrentIndex(guard->watcherList_->findData(rule.id));
-			guard->watcherStatus_->setText("Copilot watcher saved. Disarmed; arm explicitly when ready.");
+			guard->watcherStatus_->setText("Stagehand watcher saved. Disarmed; arm explicitly when ready.");
 			obs_frontend_save();
 			const auto &rules = guard->watchers_.rules();
 			const bool verified = !guard->watchers_.armed() &&

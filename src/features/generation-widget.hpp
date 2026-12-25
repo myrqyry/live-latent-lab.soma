@@ -27,7 +27,7 @@ public:
 		connections_ = new QWidget(parent ? parent : this);
 		auto *settings = new QVBoxLayout(connections_);
 		auto *note = new QLabel(
-			"Local server and explicit plugin sharing. Choose the managed or external model in Chat.",
+			"Local server and explicit plugin sharing. Choose the managed or external model in Stagehand.",
 			connections_);
 		note->setWordWrap(true);
 		settings->addWidget(note);
@@ -90,7 +90,16 @@ public:
 		testStatus->setWordWrap(true);
 		testStatus->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
 		settings->addWidget(testStatus);
-		auto *external = new QPushButton("Use external model in Chat", connections_);
+		auto *testHint = new QLabel(connections_);
+		testHint->setObjectName("soma-server-test-hint");
+		testHint->setTextFormat(Qt::PlainText);
+		testHint->setWordWrap(true);
+		testHint->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+		testHint->setText(
+			"Test model sends one short prompt to the selected model. No OBS or chat data is sent. "
+			"The button enables when the selected model ID is valid.");
+		settings->addWidget(testHint);
+		auto *external = new QPushButton("Use external model in Stagehand", connections_);
 		external->setObjectName("soma-server-external");
 		settings->addWidget(external);
 		connect(external, &QPushButton::clicked, this, [this] {
@@ -112,9 +121,9 @@ public:
 					 (modelTestRevision_ || (externalConfigured() && runtime_->canInteract())));
 			test->setText(modelTestRevision_ ? "Cancel model test" : "Test model");
 			external->setEnabled(runtime_->active() && (managed_->isChecked() || externalConfigured()));
-			external->setText(externalConfigured()    ? "Use external model in Chat"
+			external->setText(externalConfigured()    ? "Use external model in Stagehand"
 					  : managed_->isChecked() ? "Configure external server"
-								  : "Use external model in Chat");
+								  : "Use external model in Stagehand");
 		};
 		auto invalidateModelTest = [=] {
 			cancelModelTest();
@@ -248,11 +257,17 @@ public:
 		layout->addWidget(question_);
 		streaming_ = new QCheckBox(QStringLiteral("Stream response"), this);
 		streaming_->setObjectName("soma-stream-response");
+		streaming_->setToolTip(
+			"Stream text deltas when the server supports it. Truncated or malformed streams are "
+			"errors; there is no automatic fallback to non-streaming.");
 		layout->addWidget(streaming_);
 		maxTokens_ = new QSpinBox(this);
+		maxTokens_->setObjectName("soma-generation-max-tokens");
 		maxTokens_->setRange(1, 2048);
 		maxTokens_->setValue(256);
 		maxTokens_->setPrefix(QStringLiteral("Output tokens: "));
+		maxTokens_->setToolTip("Output cap in tokens. Reasoning may consume it; the default is 256. External "
+				       "proposals use larger caps for reasoning and reviewed actions.");
 		layout->addWidget(maxTokens_);
 		usePerception_ = new QCheckBox(QStringLiteral("Include recent perception"), this);
 		usePerception_->setObjectName("soma-use-perception");
@@ -286,6 +301,12 @@ public:
 		media_->setObjectName("soma-generate-media");
 		layout->addWidget(media_);
 		connect(media_, &QPushButton::clicked, this, [this] { generateMedia(); });
+		transcribe_ = new QPushButton("Transcribe local WAV…", this);
+		transcribe_->setObjectName("soma-transcribe-media");
+		transcribe_->setToolTip(
+			"Transcription-specific local inference; detects the spoken language. No separate speech service.");
+		layout->addWidget(transcribe_);
+		connect(transcribe_, &QPushButton::clicked, this, [this] { generateMedia(true); });
 		stop_ = new QPushButton(QStringLiteral("Cancel"), this);
 		layout->addWidget(send_);
 		layout->addWidget(stop_);
@@ -476,6 +497,9 @@ private:
 		media_->setEnabled(!busy && managed_->isChecked() && target && target->projectorConfigured &&
 				   (!target->media.known || target->media.image || target->media.audio) &&
 				   !contextual() && !streaming_->isChecked() && !question_->text().trimmed().isEmpty());
+		transcribe_->setEnabled(!busy && managed_->isChecked() && target && target->projectorConfigured &&
+					target->media.known && target->media.audio && !contextual() &&
+					!streaming_->isChecked());
 		stop_->setEnabled(ownChat_ || runtime_->retrievalBusy() || localFetching_);
 	}
 	void invalidate()
@@ -594,12 +618,13 @@ private:
 		}
 		updateControls();
 	}
-	void generateMedia()
+	void generateMedia(bool transcription = false)
 	{
-		if (!media_->isEnabled())
+		auto *action = transcription ? transcribe_ : media_;
+		if (!action->isEnabled())
 			return;
 		const auto rev = runtime_->managed().revision();
-		const auto prompt = question_->text();
+		const auto prompt = transcription ? QStringLiteral("Perform ASR.") : question_->text();
 		const auto tokens = maxTokens_->value();
 		const auto target = runtime_->managed().target();
 		if (!target)
@@ -611,12 +636,15 @@ private:
 			else if (!target->media.audio)
 				filter = "Images (*.png *.jpg *.jpeg)";
 		}
-		const auto paths =
-			QFileDialog::getOpenFileNames(this, "Select up to four local images/audio files", {}, filter);
-		if (paths.isEmpty())
+		const auto paths = transcription
+					   ? QStringList{QFileDialog::getOpenFileName(this, "Transcribe local audio",
+										      {}, "Audio (*.wav)")}
+					   : QFileDialog::getOpenFileNames(
+						     this, "Select up to four local images/audio files", {}, filter);
+		if (paths.isEmpty() || paths.first().isEmpty())
 			return;
-		if (rev != runtime_->managed().revision() || prompt != question_->text() ||
-		    tokens != maxTokens_->value() || !media_->isEnabled()) {
+		if (rev != runtime_->managed().revision() || (!transcription && prompt != question_->text()) ||
+		    tokens != maxTokens_->value() || !action->isEnabled()) {
 			output_->setPlainText("Model or prompt changed; select media again.");
 			return;
 		}
@@ -650,11 +678,12 @@ private:
 				    output_->setPlainText(error.isEmpty() ? text : error);
 				    updateControls();
 			    },
-			    tokens)) {
+			    tokens, transcription ? std::optional<QString>{QString{}} : std::nullopt)) {
 			ownChat_ = true;
 			ownChatRevision_ = runtime_->chatRevision();
 			invalidate();
-			output_->setPlainText("Generating locally with the selected media…");
+			output_->setPlainText(transcription ? "Transcribing locally…"
+							    : "Generating locally with the selected media…");
 		} else
 			output_->setPlainText("Media request unavailable or invalid; no text-only retry.");
 		updateControls();
@@ -722,7 +751,7 @@ private:
 	std::optional<soma::LocalRecall> localReview_;
 	uint64_t localEpoch_ = 0, localBinding_ = 0;
 	bool localFetching_ = false;
-	QPushButton *prepare_, *send_, *stop_, *media_;
+	QPushButton *prepare_, *send_, *stop_, *media_, *transcribe_;
 	QPlainTextEdit *preview_, *output_, *contextSummary_;
 	QLabel *reviewCountdown_;
 	QString prepared_;

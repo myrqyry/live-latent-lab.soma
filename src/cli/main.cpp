@@ -7,6 +7,8 @@
 #include "soma/obs-log-diagnostics.hpp"
 #include "soma/obs-crash-diagnostics.hpp"
 #include "soma/recording-health.hpp"
+#include "soma/settings-ledger.hpp"
+#include "soma/recording-canary.hpp"
 #include "soma/llama-client.hpp"
 #include "soma/stream-client.hpp"
 #include "soma/mcp-client.hpp"
@@ -253,6 +255,113 @@ int diagnose(const Args &a, const Command &c)
 	}
 	return success(a, project(report, a.fields));
 }
+QJsonObject ledgerInput(const Args &a)
+{
+	QJsonParseError error;
+	const auto document = QJsonDocument::fromJson(input(a, 524288), &error);
+	if (error.error != QJsonParseError::NoError || !document.isObject())
+		fail("VALIDATION_FAILED", "Expected JSON object.");
+	return document.object();
+}
+[[noreturn]] void ledgerError(const QString &message)
+{
+	if (message.contains("busy", Qt::CaseInsensitive))
+		fail("LOCK_BUSY", message, 4, true);
+	if (message.startsWith("No ") || message.contains("not found", Qt::CaseInsensitive))
+		fail("RESOURCE_NOT_FOUND", message, 3);
+	if (message.startsWith("Cannot ", Qt::CaseInsensitive))
+		fail("IO_ERROR", message, 1);
+	fail("VALIDATION_FAILED", message, 2);
+}
+int ledger(const Args &a, const Command &c)
+{
+	const auto root = QDir(config(a)).filePath("ledger");
+	SettingsLedger store(root);
+	if (c.sub == "status")
+		return success(a, store.status());
+	if (c.sub == "verify")
+		return success(a, store.verify());
+	if (c.sub == "show") {
+		QJsonObject result;
+		if (!store.show(a.val("--which", "latest"), a.val("--machine"), &result))
+			ledgerError(store.error());
+		return success(a, result);
+	}
+	if (c.sub == "capture") {
+		const auto inventory = ledgerInput(a);
+		const auto reason = a.val("--reason", "manual");
+		const auto canary = a.val("--canary");
+		QJsonObject result;
+		if (a.dry()) {
+			if (!store.capture(reason, inventory, canary, &result, true))
+				ledgerError(store.error());
+			return mutation(a, "capture", result, QJsonValue::Null, result);
+		}
+		if (!store.capture(reason, inventory, canary, &result))
+			ledgerError(store.error());
+		return success(a, result);
+	}
+	if (c.sub == "diff") {
+		const auto inventory = ledgerInput(a);
+		QJsonObject result;
+		if (!store.diff(a.val("--which", "latest"), inventory, a.val("--machine"), &result))
+			ledgerError(store.error());
+		return success(a, result);
+	}
+	if (c.sub == "canary") {
+		const auto o = ledgerInput(a);
+		if (!o.value("probe").isObject() || !o.value("expected").isObject() || !o.value("inventory").isObject())
+			fail("VALIDATION_FAILED",
+			     "Canary input requires probe, expected and inventory objects to bind machine and settings.");
+		const auto redactedInventory = redact_json(o.value("inventory"));
+		if (!redactedInventory.isObject() || contains_secret(redactedInventory))
+			fail("VALIDATION_FAILED", "Canary inventory contains an unresolvable secret-like value.");
+		const auto inventoryObject = redactedInventory.toObject();
+		const auto machineKey = build_machine_key(machine_identity(inventoryObject));
+		const auto settingsHash = hash_settings_json(build_decision_surface(inventoryObject));
+		const auto logSegment = o.value("log_segment").toString();
+		int renderSkipped = 0, outputSkipped = 0;
+		const auto deltas = o.value("frame_deltas").toObject();
+		const auto boundedDelta = [&](const QString &name, int fallback) {
+			if (!deltas.contains(name))
+				return fallback;
+			const auto value = deltas.value(name);
+			if (!value.isDouble() || value.toDouble() != std::floor(value.toDouble()) ||
+			    value.toDouble() < -1000000 || value.toDouble() > 1000000)
+				fail("VALIDATION_FAILED", name + " must be a bounded integer.");
+			return int(value.toDouble());
+		};
+		renderSkipped = boundedDelta("renderSkipped", 0);
+		outputSkipped = boundedDelta("outputSkipped", 0);
+		if (o.contains("require_microphone") && !o.value("require_microphone").isBool())
+			fail("VALIDATION_FAILED", "require_microphone must be boolean.");
+		if (o.contains("microphone_healthy") && !o.value("microphone_healthy").isBool())
+			fail("VALIDATION_FAILED", "microphone_healthy must be boolean.");
+		const bool requireMicrophone = o.value("require_microphone").toBool(false);
+		const bool microphoneHealthy = o.value("microphone_healthy").toBool(true);
+		int duration = 0;
+		if (o.contains("duration_seconds")) {
+			const auto value = o.value("duration_seconds");
+			if (!value.isDouble() || value.toDouble() != std::floor(value.toDouble()) ||
+			    value.toDouble() < 3 || value.toDouble() > 30)
+				fail("VALIDATION_FAILED", "duration_seconds must be between 3 and 30.");
+			duration = int(value.toDouble());
+		}
+		const auto receipt = evaluate_recording_canary(
+			o.value("probe").toObject(), o.value("expected").toObject(), logSegment, renderSkipped,
+			outputSkipped, requireMicrophone, microphoneHealthy, duration,
+			o.value("completed_at").toString(), machineKey, settingsHash);
+		if (a.dry())
+			return mutation(a, "canary", receipt, QJsonValue::Null, receipt);
+		QString receiptPath;
+		if (!store.write_receipt("record:canary", receipt, &receiptPath))
+			ledgerError(store.error());
+		auto result = receipt;
+		result["receiptPath"] = receiptPath;
+		return success(a, result);
+	}
+	fail("INVALID_ARGUMENT", "Unsupported ledger command.");
+}
 int overlay(const Args &a, const Command &c)
 {
 	auto view = a.val("--view");
@@ -388,6 +497,18 @@ int server(const Args &a, const Command &c)
 		done = true;
 		loop.quit();
 	};
+	std::optional<RequestCost> metrics;
+	CostReceipt receipt;
+	if (a.has("--metrics"))
+		receipt = [&](RequestCost cost) {
+			metrics = cost;
+		};
+	auto printHumanMetrics = [&] {
+		if (metrics && a.mode == Mode::Human) {
+			const auto out = QJsonDocument(request_cost_json(*metrics)).toJson(QJsonDocument::Compact);
+			std::fprintf(stderr, "%s\n", out.constData());
+		}
+	};
 	if (a.has("--stream")) {
 		if (a.mode == Mode::Pretty)
 			fail("INVALID_ARGUMENT", "Streaming requires compact JSON or human output.");
@@ -410,24 +531,30 @@ int server(const Args &a, const Command &c)
 					    std::fflush(stdout);
 				    }
 			    },
-			    complete, key, maxTokens))
+			    complete, key, maxTokens, receipt))
 			fail("INVALID_ARGUMENT", "Invalid chat request.");
 		await(loop, done, 95000, [&] { client.cancel(); });
 		if (!error.isEmpty())
 			serviceError(error);
 		if (a.mode == Mode::Human) {
 			std::puts("");
+			printHumanMetrics();
 			return 0;
 		}
 	} else {
 		LlamaClient client;
-		if (!client.chat(port, model, prompt, complete, key, maxTokens))
+		const QJsonArray messages{QJsonObject{{"role", "user"}, {"content", prompt}}};
+		if (!client.chatMessages(port, model, messages, complete, key, maxTokens, false, receipt))
 			fail("INVALID_ARGUMENT", "Invalid chat request.");
 		await(loop, done, 95000, [&] { client.cancel(); });
 		if (!error.isEmpty())
 			serviceError(error);
 	}
-	return success(a, QJsonObject{{"text", text}});
+	QJsonObject data{{"text", text}};
+	if (metrics && a.mode != Mode::Human)
+		data["metrics"] = request_cost_json(*metrics);
+	printHumanMetrics();
+	return success(a, data);
 }
 const char *quick = "soma-cli — Local-first Soma orchestration (v0.1.0)\n\n"
 		    "models     list|scan|save|remove\n"
@@ -435,6 +562,7 @@ const char *quick = "soma-cli — Local-first Soma orchestration (v0.1.0)\n\n"
 		    "skills     list|enable|disable|import|remove\n"
 		    "workflows  list|get|remove\n"
 		    "diagnose   log|crash|recording\n"
+		    "ledger     status|show|verify|capture|diff|canary\n"
 		    "overlay    options|draft|url|patch\n"
 		    "server     models|chat|mcp-list\n"
 		    "schema     [group] [subcommand]\n\n"
@@ -490,6 +618,8 @@ int main(int argc, char **argv)
 			return workflows(a, *c);
 		if (c->group == "diagnose")
 			return diagnose(a, *c);
+		if (c->group == "ledger")
+			return ledger(a, *c);
 		if (c->group == "overlay")
 			return overlay(a, *c);
 		if (c->group == "server")

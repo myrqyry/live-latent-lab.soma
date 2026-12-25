@@ -5,7 +5,8 @@
 Soma owns language inference, embeddings, semantic retrieval, knowledge,
 agent context, policy, planning and orchestration. Stagehand's actual
 application and workflows are the starting point, not an unrelated rewrite.
-Synapse is the implemented internal inference service, not a separate plugin.
+Soma Stagehand is the conversational copilot workspace; Synapse is the
+implemented internal inference service, not a separate plugin.
 
 Sight owns visual inference, tracking, OCR, depth, segmentation, avatar
 retargeting and supported image/latent generation. Sound owns STT, TTS,
@@ -742,6 +743,19 @@ negative image/audio modality refuses that input before dispatch; the
 embedding media path shares the check. The Models status distinguishes
 runtime declaration from absent metadata, not model semantic ability.
 No extra network polling, provider substitution or automatic routing.
+
+Managed speech output requires an explicit bounded `architecture.output_modalities`
+audio declaration independently of input audio. LocalSpeechClient posts only
+to the authenticated owned loopback server's `/v1/audio/speech` endpoint,
+with a fixed 4 MiB response cap, deadline, redirect rejection and PCM16 RIFF
+validation. It participates in Synapse's existing interactive admission,
+revision, cancellation and managed-loss lifecycle. Stagehand's explicit WAV
+export checks the selected destination across synthesis and uses an atomic
+file save; it never routes audio to OBS or automatically plays it. Ordinary
+Sound Read aloud remains independent. The dedicated Generate transcription
+request sends one bounded WAV with the ASR system prompt and greedy text
+sampling, using the same native media request lane. Generic multimodal
+questions preserve their existing ordering and behavior.
 
 Optional generation MTP drafter has a separate absolute readable GGUF
 path distinct from model/projector, no embedding role, a configurable

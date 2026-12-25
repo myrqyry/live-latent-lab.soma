@@ -1,23 +1,25 @@
 # Live Latent Lab: Soma (lll.soma)
 
 Local-first language, memory, perception and agent orchestration for OBS.
-Soma is the intended native evolution of Stagehand, not a competing
-assistant. Existing Stagehand stays intact until each migration is verified.
+Soma Stagehand is the conversational copilot workspace within Soma. The
+original Stagehand application remains intact until replacement workflows
+are verified.
 
 ## Start here
 
 Open **Docks → Soma (AI Copilot)** in OBS. If it is not listed, confirm
 that the module is installed for your OBS build. The [Linux build
 instructions](#build-and-verification) produce a staging folder, not a
-live installation. Treat CI test artifacts as qualification builds, not released installers.
+live installation. Use a disposable OBS profile when testing a staged development build.
+Treat CI test artifacts as qualification builds, not released installers.
 
 Choose the path that fits what you already have:
 
 | Goal | Start here |
 | --- | --- |
-| Look around without a model | In **Chat**, choose **Inspect** to see the current program scene locally. Quick inspection is unavailable in Studio Mode. Existing recipes also run without a model in **Workflows → Assistant → Saved workflows**. |
-| Let Soma run a local model | In **Setup → Models**, select a trusted **llama-server executable** and your **GGUF model**. Leave the role on **Generation**. Choose **CPU only** for a first check if you are unsure about GPU support, then **Start local model**. When it says **Local model ready**, return to **Chat** with **Managed local model** selected. |
-| Use a server that is already running | In **Chat**, choose **Use local server** to open **Setup → Connections**. Choose the loopback port or a preset, then **Discover local models**, select an ID, and click **Use selected model**. Enter the ID yourself if needed. Click **Test model** to confirm the model can answer. **Use external model in Chat** selects that provider and returns to Copilot. An API key is only required if your server expects one. |
+| Look around without a model | In **Stagehand**, choose **Inspect** to see the current program scene locally. Quick inspection is unavailable in Studio Mode. Existing recipes also run without a model in **Workflows → Assistant → Saved workflows**. |
+| Let Soma run a local model | In **Setup → Models**, select a trusted **llama-server executable** and your **GGUF model**. Leave the role on **Generation**. Choose **CPU only** for a first check if you are unsure about GPU support, then **Start local model**. When it says **Local model ready**, return to **Stagehand** with **Managed local model** selected. |
+| Use a server that is already running | In **Stagehand**, choose **Use local server** to open **Setup → Connections**. Choose the loopback port or a preset, then **Discover local models**, select an ID, and click **Use selected model**. Enter the ID yourself if needed. Click **Test model** to confirm the model can answer. **Use external model in Stagehand** selects that provider and returns to Stagehand. An API key is only required if your server expects one. |
 
 Soma does not bundle models, install a local server, or switch to cloud
 inference. The managed path starts the executable for you. It does not
@@ -39,7 +41,7 @@ a prompt or navigating to a tool does not apply an action.
   not whether the selected model will generate an answer.
 - **External model returns no answer:** click **Test model** in Connections.
   It sends one short text prompt to `/v1/chat/completions` without scene or
-  chat data. A pass confirms plain text generation, not Copilot's tool support.
+  chat data. A pass confirms plain text generation, not Stagehand's tool support.
 - **Settings are gone after reopening OBS:** save a named profile in
   **Setup → Models → Saved profiles**, then explicitly load and start it.
   External connection fields and API keys are session-only.
@@ -55,9 +57,9 @@ See [managed models](#managed-local-models) for advanced settings and
 | Assistant | Six native OBS mutation operations, JSON or opt-in native function proposals, up to four reviewed steps, per-step confirmation and readback |
 | Inspect | Public source placements, group-local transforms, filter chains, audio routing, declared property schemas, live OBS and selected-provider diagnostics, reviewed local questions |
 | Generate | Single-turn local language inference, optional streaming and adjustable output cap; reviewed sensory context and retrieval-augmented generation |
-| Models | Saved local profiles, scoped GGUF discovery, independent generation/embedding servers, independent role drafts, CPU/GPU layer, context and thread settings; authenticated idle health, non-streamed text cost receipts, measured GPU memory calibration and shared Linux cold-start admission |
+| Models | Saved local profiles, scoped GGUF discovery, independent generation/embedding servers, independent role drafts, CPU/GPU layer, context and thread settings; authenticated idle health, validated streamed and non-streamed text cost receipts, measured GPU memory calibration and shared Linux cold-start admission |
 | Memory | Explicit Chimera collection creation, ingestion and hybrid retrieval; separate persistent managed [Local memory](#persistent-managed-local-memory) with reviewed recall |
-| Perception | Optional Sight tracking and Sound transcripts/classifications, plus native FrameBridge visual region inspection and consented Copilot numeric evidence |
+| Perception | Optional Sight tracking and Sound transcripts/classifications, plus native FrameBridge visual region inspection and consented Stagehand numeric evidence |
 | Synapse | Plugin-owned runtime, bounded foreground/peer and automatic-suggestion priority, Linux audio-pressure admission, session-only shared inference |
 | Create | Reviewed speech, image and music/SFX delegation to local Sound/Sight sources; reviewed [Overlay Kit](#overlay-kit-composer) creation and editing |
 | Workflows | [Saved recipe](#saved-workflows) replay without a generation model and one explicitly armed, session-scoped [scene-entry rule](#scene-entry-automation) |
@@ -69,7 +71,7 @@ All named plugin integrations are optional. Soma does not schedule GPU workloads
 or apply new model proposals autonomously. Stagehand migration remains partial.
 
 The dock has five top-level workspaces. Use the secondary selector to
-switch between views within a workspace. **Go to** in Copilot opens a
+switch between views within a workspace. **Go to** in Stagehand opens a
 searchable list of Soma views; **Ctrl+K** (**Cmd+K** on macOS) opens it
 whenever the Soma dock has focus. Type a view or workspace name, use
 the arrow keys and **Enter**, or press **Esc** to dismiss. Navigation
@@ -82,7 +84,7 @@ Both views share the same captured context and expiry, with explicit copy
 controls. No additional capture or inference occurs when switching the review
 representation.
 
-In **Chat → Copilot**, reviewed OBS changes appear inline. Program scene,
+In **Stagehand**, reviewed OBS changes appear inline. Program scene,
 mute, volume, visibility, and filter changes show **Current** and
 **Proposed** values captured for that review. Transform and creation
 proposals display the affected fields or setup details. For several
@@ -90,7 +92,7 @@ changes, the card shows one numbered step at a time. **Apply** checks the
 live target before changing it and confirms the result by reading it
 back. **Dismiss** leaves the pending step unapplied.
 
-The **Inspect** button in the Copilot header captures the current program
+The **Inspect** button in the Stagehand header captures the current program
 scene and up to 12 public source placements, with their visibility and
 group paths. The snapshot stays in the dock: it is not attached, put in
 model history, or sent to a provider. Click **Inspect** again for a fresh
@@ -98,7 +100,7 @@ snapshot. Quick program inspection is unavailable in Studio Mode.
 
 | Workspace | Views |
 | --- | --- |
-| Chat (default) | Soma copilot conversation |
+| Stagehand (default) | Soma Stagehand copilot conversation |
 | Workflows | Assistant action editor, workflows, scene-entry automation, skills |
 | Create | Overlay Kit, Media, Highlights, Audio graphs, Datamosh |
 | Context & Tools | Generate, Agents, Memory, Local memory, Perception, Evidence, Inspect, MCP |
@@ -121,7 +123,7 @@ between the two images. Both are independent copies of displayed snapshots
 at the same sampled resolution; they are not synchronized source frames or
 an HDR-grade comparison. **Clear A** releases the reference. Comparisons
 are session-only, cleared on collection changes, and are never submitted to
-Copilot. The comparison does not change capture settings or broadcast output.
+Stagehand. The comparison does not change capture settings or broadcast output.
 
 Switch to **Difference heatmap** to visualize the maximum absolute change
 across the four captured 8-bit RGBA channels (black through red and yellow
@@ -140,9 +142,9 @@ The upstream/local FrameBridge repository is preserved. See
 [src/framebridge/ORIGIN.md](src/framebridge/ORIGIN.md) and bundled MIT/stb
 notices under `data/licenses`.
 
-To give Copilot numeric visual evidence, drag a region in Visual and
-enable **Allow Copilot to read selected region statistics**. With OBS
-tools enabled, Copilot can call `read_perception` with family `Visual`
+To give Stagehand numeric visual evidence, drag a region in Visual and
+enable **Allow Stagehand to read selected region statistics**. With OBS
+tools enabled, Stagehand can call `read_perception` with family `Visual`
 on demand. The existing `Both` choice still means Sight and Sound.
 Only source identity, capture dimensions, ROI, sequence/age, mean RGB
 and luma are returned. No screenshots, raw pixels, automatic inference,
@@ -221,8 +223,8 @@ Track between feature matches uses short-lived sparse optical flow
 to update the location between verified detections. Estimates never
 confirm automation events.
 
-**Copilot watcher authoring:** select a fresh live region, enable
-the session-only selected-region sharing grant, and ask Copilot to
+**Stagehand watcher authoring:** select a fresh live region, enable
+the session-only selected-region sharing grant, and ask Stagehand to
 create a watcher with action tools enabled. It can propose fixed
 color/pattern, selected-reference template/search, or already-learned
 feature watchers when available. Apply explicitly saves the frozen local
@@ -231,14 +233,14 @@ selection, source, grant, collection or watcher catalog invalidates the
 proposal. Arm manually when ready. HSV/shape authoring remains available
 through the Visual editor rather than chat.
 
-Chat opens directly into the copilot conversation, with a scrollable
+Stagehand opens directly into the copilot conversation, with a scrollable
 message area and bottom multiline composer. Enter sends; Shift+Enter
 adds a line. When no model is configured, the chat offers direct
 **Set up model…** and **Use local server** routes. Models lets you select
 a trusted llama-server executable and local GGUF; saved profiles are
 collapsed on first run. Connections lets you discover or enter a model ID
 for an existing loopback server (including Ollama). **Use external model
-in Chat** selects that configured provider in Copilot and returns to Chat;
+in Stagehand** selects that configured provider and returns to Stagehand;
 it does not start a server, send an inference request, or prove the server
 is reachable. Other workspaces retain their independent provider choices.
 Model opens a compact provider/tools panel with navigation to either
@@ -339,11 +341,11 @@ analysis response, without action tools. The sent thumbnail remains in
 the session history, but subsequent turns do not resend its raw pixels.
 No continuous capture or automatic fallback. The new-conversation
 control explicitly clears the session transcript.
-### Voice in Copilot
+### Voice in Stagehand
 
 Open **Voice** in the chat header, discover sources, and select an
 existing Sound STT filter and/or TTS source. Engine, model and voice
-configuration remain in Sound; Soma does not start another runtime.
+configuration remain in Sound; Soma does not start another runtime for those sources.
 Start dictation baselines the selected STT final sequence. Speak into
 the existing input, wait for new finalized words, and choose Insert
 dictation to append them to the editable composer. Nothing is sent
@@ -371,6 +373,15 @@ conversation ends dictation and disarms automatic reading; already
 queued Sound jobs are not cancelled. True push-to-talk capture,
 hands-free turn detection and scoped speech interruption remain
 separate work.
+
+A managed model that explicitly declares audio output exposes **Save model
+voice…** on short Stagehand replies (up to 1024 UTF-8 bytes). It synthesizes
+through the same authenticated local generation server and saves a validated
+PCM16 WAV at an explicitly selected location. No additional runtime, local
+playback, OBS audio routing or automatic speech is performed. Stop cancels
+the current request, and a changed model or destination prevents stale
+output from being saved. Sound remains responsible for Read aloud and Speak
+on OBS.
 
 Sight and Sound are native read-only copilot tools, not chat attachments.
 With a tool-capable model and OBS tools enabled, Soma can request
@@ -421,7 +432,7 @@ report using the same single-use, removable review path. It sends a distinct
 addresses, thread names, module filenames, file paths or symbols are sent.
 
 
-Outside Chat, the header's saved-generation-profile shortcut starts/stops
+Outside Stagehand, the header's saved-generation-profile shortcut starts/stops
 only the owned generation runtime. Configure external loopback server
 settings and explicit plugin sharing under Setup → Connections.
 Switching views does not implicitly start a model, capture evidence,
@@ -457,8 +468,8 @@ The private stage does not install into the live OBS profile.
 
 | Qualification | Evidence |
 | --- | --- |
-| Linux test inventory | 29 registered in the default full Linux test configuration (28 native/module tests plus `soma-cli`); 28 with the CLI disabled |
-| Linux native tests | 29/29 at the [CLI-inclusive native and staged-package checkpoint](docs/VERIFICATION.md#cli-inclusive-native-and-staged-package-qualification); 28/28 at the recorded native checkpoint (see [installed unified-runtime qualification](docs/VERIFICATION.md#installed-unified-runtime-qualification)); 22/22 at the earlier [native MCP checkpoint](docs/VERIFICATION.md#native-mcp-local-client) |
+| Linux test inventory | 31 registered in the default full Linux test configuration (30 native/module tests plus `soma-cli`); 30 with the CLI disabled |
+| Linux native tests | 31/31 at the [unified source qualification](docs/VERIFICATION.md#unified-source-qualification); 29/29 at the [CLI-inclusive native and staged-package checkpoint](docs/VERIFICATION.md#cli-inclusive-native-and-staged-package-qualification); 28/28 at the recorded native checkpoint (see [installed unified-runtime qualification](docs/VERIFICATION.md#installed-unified-runtime-qualification)); 22/22 at the earlier [native MCP checkpoint](docs/VERIFICATION.md#native-mcp-local-client) |
 | Shared CI adapter / buildspec | 7/7 and 3/3 |
 | Dedicated source/package checks | 2/2 layout, 1/1 CPack privacy, 7/7 dependency cache |
 | Module loading | Real libobs, staged binary |
@@ -478,7 +489,8 @@ These results do not establish live camera/microphone or authenticated chat
 qualification, concurrent GPU performance, model-authored shader quality, visual
 correctness or Windows/macOS support. See [qualification details](docs/VERIFICATION.md).
 
-Read [architecture](docs/SOMA_ARCHITECTURE.md), [native ABI](docs/SYNAPSE_INFERENCE_V1.md),
+Read [architecture](docs/SOMA_ARCHITECTURE.md), [native inference ABI](docs/SYNAPSE_INFERENCE_V1.md),
+[settings ledger ABI](docs/SOMA_SETTINGS_LEDGER_V1.md),
 and the [engineering guide](docs/ENGINEERING_GUIDE.md)
 and [skills](skills/README.md). Combined distribution: GPL-3.0; original
 starter source grants remain intact.
@@ -491,6 +503,17 @@ validated dry runs, saved diagnostics, overlay URL composition and
 explicit loopback model chat / MCP discovery. The CLI never executes
 OBS actions. See [Soma CLI usage and robot-mode contract](docs/SOMA_CLI.md).
 The CLI has its own install target outside the shared OBS package.
+
+In **Context & Tools → Inspect**, **Capture settings baseline** stores a redacted
+local settings snapshot. **Check settings drift** compares the live state with
+the last passing canary, not an unverified capture. The CLI ledger commands
+inspect, validate, capture and compare these snapshots without starting or
+stopping a recording. See the [settings ledger ABI](docs/SOMA_SETTINGS_LEDGER_V1.md).
+
+For local diagnostics, add `--metrics` to `soma-cli server chat` to see
+elapsed milliseconds and any server-reported token counts, decode rate,
+or draft acceptance. Works with or without `--stream`. Streaming JSON
+keeps metrics in the final result; human output puts metrics on stderr.
 
 ## Local language inference
 
@@ -971,7 +994,7 @@ login. Live authenticated Twitch/Kick delivery remains unqualified.
 ## Create: highlights
 
 For a conversational editing plan, choose **Attach → Saved highlights**
-in Chat. This attaches a frozen snapshot of up to eight checked clips
+in Stagehand. This attaches a frozen snapshot of up to eight checked clips
 (or the latest eight if none are checked). Ask Soma to suggest a
 montage order or answer questions about the notes. Only filenames,
 operator notes, save times and availability are sent to the selected
@@ -1404,6 +1427,23 @@ submits the media and question to the owned authenticated loopback server. The m
 path is non-streaming and currently separate from prepared memory and
 perception context. No image/audio upload to an external service,
 text-only fallback, live capture or automatic agent media admission.
+
+**Transcribe local WAV…** is a dedicated audio-only action for a managed
+projector whose runtime declares audio input. It uses the transcription
+system template and greedy text output, not an ordinary question about the
+clip. It accepts one WAV within the same byte budget, detects language, and
+returns editable-copyable text without sending it to Stagehand automatically.
+
+The [LFM3 Omni 2B GGUF](https://huggingface.co/LiquidAI/LFM3-Omni-2B-GGUF)
+Q8_0 checkpoint and matching Q8_0 projector run with llama.cpp b13024,
+4096 context, four threads, GPU layers 99 and thinking disabled. On an RTX
+2070 Super, both contrasting image and spoken-word fixtures passed through
+Synapse; the dedicated ASR and native speech WAV path also passed. The
+separate joint image-and-audio probe misrecognized one out of two spoken
+words even at Q8, so combined media interpretations require corroboration.
+The model is a selectable local profile, not an automatic replacement for
+existing STT/TTS, memory or vision engines. See [verification](docs/VERIFICATION.md)
+for qualification scope.
 
 The existing local LFM2.5-VL-450M Q4_K_M and Gemma 4 E4B finetuned
 GGUF/projector pairs answered two contrasting color fixtures correctly

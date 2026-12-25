@@ -63,7 +63,7 @@ inline QJsonValue canonical_value(const QJsonValue &value)
 	}
 	if (value.isArray()) {
 		QJsonArray out;
-		for (const auto &item : value.toArray())
+		for (const QJsonValue item : value.toArray())
 			out.append(canonical_value(item));
 		return out;
 	}
@@ -145,7 +145,7 @@ inline QJsonValue stable_value(const QJsonValue &value, const QString &key = {})
 {
 	if (value.isArray()) {
 		QJsonArray out;
-		for (const auto &item : value.toArray())
+		for (const QJsonValue item : value.toArray())
 			out.append(stable_value(item, key));
 		return out;
 	}
@@ -498,7 +498,7 @@ inline QString build_machine_key(const QJsonObject &machine)
 			identity.insert(name, machine.value(name));
 	}
 	QJsonArray gpus;
-	for (const auto &raw : machine.value(QStringLiteral("gpus")).toArray()) {
+	for (const QJsonValue raw : machine.value(QStringLiteral("gpus")).toArray()) {
 		if (gpus.size() >= 16)
 			break;
 		const auto gpu = raw.toObject();
@@ -892,7 +892,7 @@ public:
 		const auto audits = verify_audits();
 		const auto receipts = verify_receipts();
 		QJsonArray failures = audits.value(QStringLiteral("failures")).toArray();
-		for (const auto &failure : receipts.value(QStringLiteral("failures")).toArray())
+		for (const QJsonValue failure : receipts.value(QStringLiteral("failures")).toArray())
 			failures.append(failure);
 		return QJsonObject{{QStringLiteral("ok"), failures.isEmpty()},
 				   {QStringLiteral("machineCount"), audits.value(QStringLiteral("machineCount"))},

@@ -478,7 +478,7 @@ void test_ledger()
 	      "drift classification");
 	check(diffResult.value(QStringLiteral("ok")).toBool() == false, "drift ok false");
 	bool foundWidth = false;
-	for (const auto &entry : diffResult.value(QStringLiteral("differences")).toArray()) {
+	for (const QJsonValue entry : diffResult.value(QStringLiteral("differences")).toArray()) {
 		const auto object = entry.toObject();
 		if (object.value(QStringLiteral("path")).toString() == QStringLiteral("obs.video.outputWidth") &&
 		    object.value(QStringLiteral("change")).toString() == QStringLiteral("changed"))

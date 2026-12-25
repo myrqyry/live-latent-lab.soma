@@ -319,7 +319,8 @@ public:
 		pooling->addItem("Mean", "mean");
 		pooling->addItem("Last token (BitNet, etc.)", "last");
 		pooling->addItem("CLS token", "cls");
-		pooling->setToolTip("Use the embedding model's documented pooling. Changing it creates a different local memory space.");
+		pooling->setToolTip(
+			"Use the embedding model's documented pooling. Changing it creates a different local memory space.");
 		advancedForm->addRow("Embedding pooling", pooling);
 		auto *imageBudget = spin("Image token cap (0 = default)", 0, 1120, 0);
 		imageBudget->setObjectName("soma-model-image-tokens");

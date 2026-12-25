@@ -439,7 +439,7 @@ private:
 		}
 		const auto count = result.value(QStringLiteral("differenceCount")).toInt();
 		QStringList paths;
-		for (const auto &entry : result.value(QStringLiteral("differences")).toArray()) {
+		for (const QJsonValue entry : result.value(QStringLiteral("differences")).toArray()) {
 			if (paths.size() >= 3)
 				break;
 			const auto row = entry.toObject();

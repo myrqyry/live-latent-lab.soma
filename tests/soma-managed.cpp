@@ -75,8 +75,8 @@ int main(int argc, char **argv)
 		const auto token = key.readAll().trimmed();
 		const auto alias = value("--alias");
 		const bool embedding = args.contains("--embedding");
-		if (embedding && (alias != "soma-embedding" || value("--pooling") !=
-			qEnvironmentVariable("SOMA_TEST_EMBEDDING_POOLING", "mean")))
+		if (embedding && (alias != "soma-embedding" ||
+				  value("--pooling") != qEnvironmentVariable("SOMA_TEST_EMBEDDING_POOLING", "mean")))
 			return 25;
 		if (token.size() < 32)
 			return 22;
@@ -500,7 +500,8 @@ int main(int argc, char **argv)
 					  2,
 					  true};
 	config.embedding = args.contains("embedding");
-	if (config.embedding) config.embeddingPooling = qEnvironmentVariable("SOMA_TEST_EMBEDDING_POOLING", "mean");
+	if (config.embedding)
+		config.embeddingPooling = qEnvironmentVariable("SOMA_TEST_EMBEDDING_POOLING", "mean");
 	if (args.contains("projector")) {
 		config.projectorPath = args.value(args.indexOf("projector") + 1);
 		config.context = 2048;
@@ -516,7 +517,8 @@ int main(int argc, char **argv)
 		return 4;
 	if (config.embedding) {
 		const auto space = managed.embeddingSpace();
-		if (!space || !space->options.startsWith("raw-v1;" + config.embeddingPooling + ";")) return 97;
+		if (!space || !space->options.startsWith("raw-v1;" + config.embeddingPooling + ";"))
+			return 97;
 		soma::MemoryClient client;
 		bool done = false;
 		QString error;

@@ -178,7 +178,7 @@ inline QJsonValue redact_json(const QJsonValue &value, const QString &key = {})
 	}
 	if (value.isArray()) {
 		QJsonArray out;
-		for (const auto &item : value.toArray())
+		for (const QJsonValue item : value.toArray())
 			out.append(redact_json(item));
 		return out;
 	}
@@ -206,7 +206,7 @@ inline bool contains_secret(const QJsonValue &value, const QString &key = {})
 		return true;
 	}
 	if (value.isArray()) {
-		for (const auto &item : value.toArray())
+		for (const QJsonValue item : value.toArray())
 			if (contains_secret(item))
 				return true;
 		return false;

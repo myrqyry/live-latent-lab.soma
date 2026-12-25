@@ -222,7 +222,7 @@ static bool copilotVisual(QDockWidget *dock, QTabWidget *tabs, const QString &uu
 						       : R"({"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"BAD_VISUAL_RECEIPT"}}]})";
 				} else if (last.value("content").toString().startsWith("Create a visual watcher")) {
 					bool offered = false;
-					for (const auto &row : req.value("tools").toArray())
+					for (const QJsonValue row : req.value("tools").toArray())
 						if (row.toObject().value("function").toObject().value("name") ==
 						    "create_visual_watcher")
 							offered = true;
@@ -247,7 +247,7 @@ static bool copilotVisual(QDockWidget *dock, QTabWidget *tabs, const QString &uu
 						body = R"({"choices":[{"finish_reason":"tool_calls","message":{"role":"assistant","tool_calls":[{"id":"author-1","type":"function","function":{"name":"create_visual_watcher","arguments":"{\"target\":\"v1\",\"value\":{\"name\":\"Chat red\",\"mode\":\"color\",\"enter\":95,\"leave\":85,\"confirm\":2}}"}}]}}]})";
 					}
 				} else {
-					for (const auto &row : req.value("tools").toArray()) {
+					for (const QJsonValue row : req.value("tools").toArray()) {
 						auto fn = row.toObject().value("function").toObject();
 						if (fn.value("name") == "read_perception")
 							advertised = fn.value("parameters")

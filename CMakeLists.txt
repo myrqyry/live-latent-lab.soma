@@ -206,6 +206,8 @@ if(ENABLE_TESTS OR STARTER_ENABLE_HEADLESS_TESTS)
   target_include_directories(soma-managed-test PRIVATE src)
   target_link_libraries(soma-managed-test PRIVATE Qt6::Core Qt6::Network)
   add_test(NAME soma-managed-model COMMAND soma-managed-test)
+  add_test(NAME soma-managed-last-pooling COMMAND soma-managed-test embedding)
+  set_tests_properties(soma-managed-last-pooling PROPERTIES TIMEOUT 35 ENVIRONMENT "SOMA_TEST_EMBEDDING_POOLING=last;SOMA_TEST_EMBEDDING_DIM=3")
   set_tests_properties(soma-managed-model PROPERTIES TIMEOUT 35)
 endif()
 

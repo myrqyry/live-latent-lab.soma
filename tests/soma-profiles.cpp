@@ -23,6 +23,30 @@ int main(int argc, char **argv)
 	if (!reload.load() || reload.rows().size() != 1 || reload.rows().first().config.gpuLayers != 12 ||
 	    reload.rows().first().config.modelPath != cfg.modelPath || !reload.rows().first().config.noThinking)
 		return 3;
+	// A dedicated last-token embedding profile must survive save/load, and
+	// generation profiles must not carry non-default embedding-only settings.
+	{
+		const auto poolingFile = dir.filePath("pooling.json");
+		QFile f(poolingFile);
+		if (!f.open(QIODevice::WriteOnly)) return 91;
+		QJsonObject profile{{"name", "BitNet"}, {"executable", cfg.executable}, {"model", cfg.modelPath},
+			{"gpu_layers", 0}, {"context", 2048}, {"threads", 3}, {"no_thinking", false},
+			{"embedding", true}, {"embedding_pooling", "last"}};
+		f.write(QJsonDocument(QJsonObject{{"version", 1}, {"profiles", QJsonArray{profile}}}).toJson());
+		f.close();
+		soma::ModelProfiles pooled(poolingFile);
+		if (!pooled.load() || !pooled.save("BitNet", pooled.rows().first().config)) return 92;
+		if (!f.open(QIODevice::ReadOnly)) return 93;
+		const auto saved = QJsonDocument::fromJson(f.readAll()).object().value("profiles").toArray().first().toObject();
+		f.close();
+		if (saved.value("embedding_pooling").toString() != "last") return 94;
+		auto selected = pooled.rows().first().config;
+		selected.embeddingPooling = "invalid";
+		if (pooled.save("Invalid", selected)) return 95;
+		selected.embeddingPooling = "last";
+		selected.embedding = false;
+		if (pooled.save("Generation", selected)) return 96;
+	}
 	cfg.gpuLayers = 1000;
 	if (reload.save("Bad", cfg))
 		return 4;

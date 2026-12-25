@@ -83,7 +83,8 @@ on the real profile):
 
 Model save accepts name, executable and model paths plus optional
 gpu_layers, context, threads, no_thinking, embedding, projector,
-mtp_draft, mtp_draft_max, self_spec and image_max_tokens. It retains the
+mtp_draft, mtp_draft_max, self_spec, image_max_tokens and embedding_pooling
+(mean by default; last or cls for embedding profiles). It retains the
 domain store's upsert semantics. Agent save accepts name, persona, optional memory and id
 for an existing agent. Skill import reads Markdown with the existing
 name/description frontmatter; imported skills start disabled.

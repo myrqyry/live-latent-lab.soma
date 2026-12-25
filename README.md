@@ -1247,11 +1247,12 @@ never run automatically. Use a dedicated test database until the exact
 server build's authentication and browser isolation are qualified.
 
 Select Embeddings in Models to start a separate dedicated GGUF
-embedding server with explicit mean pooling. In Memory, Test managed
-embedding uses the entered text and shows the returned dimensionality
-and first eight values. This test does not index the text or change
-Chimera's embedding model. Dedicated embedding models requiring other
-pooling modes are not yet supported by the managed path. Generation,
+embedding server with the profile's explicit pooling (Mean, Last token,
+or CLS token). Select the mode documented by the embedding model; BitNet
+text embeddings use Last token. In Memory, Test managed embedding uses the
+entered text and shows the returned dimensionality and first eight values.
+This test does not index the text or change Chimera's embedding model.
+A different pooling mode changes the local memory space fingerprint. See [BitNet model choices and CPU qualification](docs/BITNET.md). Generation,
 standalone embeddings and Chimera memory endpoints remain independent. No keys or document text are persisted by
 the dock itself. Stored documents are persisted by the server; cancel
 does not guarantee rollback. No collection deletion UI is exposed yet.

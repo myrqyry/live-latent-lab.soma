@@ -45,6 +45,7 @@ QJsonObject row(const ModelProfiles::Row &r)
 		{"mtp_draft", c.mtpDraftPath},
 		{"mtp_draft_max", c.mtpDraftMax},
 		{"self_spec", c.selfSpec},
+		{"embedding_pooling", c.embeddingPooling},
 		{"image_max_tokens", c.imageMaxTokens}};
 }
 QJsonObject row(const AgentProfile &r)
@@ -104,14 +105,15 @@ int models(const Args &a, const Command &c)
 		return mutation(a, "remove", {{"removed", name}}, before);
 	}
 	auto o = object(a, {"name", "executable", "model", "gpu_layers", "context", "threads", "no_thinking",
-			    "embedding", "projector", "mtp_draft", "image_max_tokens", "mtp_draft_max", "self_spec"});
+			    "embedding", "projector", "mtp_draft", "image_max_tokens", "mtp_draft_max", "self_spec", "embedding_pooling"});
 	auto name = string(o, "name");
 	ManagedModel::Config cfg{string(o, "executable"),       string(o, "model"),
 				 number(o, "gpu_layers", 0),    number(o, "context", 2048),
 				 number(o, "threads", 4),       boolean(o, "no_thinking"),
 				 boolean(o, "embedding"),       string(o, "projector"),
 				 string(o, "mtp_draft"),        number(o, "image_max_tokens", 0),
-				 number(o, "mtp_draft_max", 3), boolean(o, "self_spec")};
+				 number(o, "mtp_draft_max", 3), boolean(o, "self_spec"),
+				 string(o, "embedding_pooling", "mean")};
 	auto before = find(name);
 	if (!store.save(name, cfg))
 		storeError(store.error());

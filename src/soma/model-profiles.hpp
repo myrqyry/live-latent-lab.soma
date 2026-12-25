@@ -159,7 +159,8 @@ public:
 				row.value("threads").toInt(-1),      row.value("no_thinking").toBool(),
 				row.value("embedding").toBool(),     row.value("projector").toString(),
 				row.value("mtp_draft").toString(),   row.value("image_max_tokens").toInt(0),
-				row.value("mtp_draft_max").toInt(3), row.value("self_spec").toBool()};
+				row.value("mtp_draft_max").toInt(3), row.value("self_spec").toBool(),
+				row.value("embedding_pooling").toString("mean")};
 			const auto name = row.value("name").toString();
 			if (!valid(name, cfg) || !row.value("no_thinking").isBool() ||
 			    !row.value("embedding").isBool() ||
@@ -172,6 +173,7 @@ public:
 			     (!row.value("mtp_draft_max").isDouble() ||
 			      row.value("mtp_draft_max").toDouble() != cfg.mtpDraftMax)) ||
 			    (row.contains("self_spec") && !row.value("self_spec").isBool()) ||
+			    (row.contains("embedding_pooling") && !row.value("embedding_pooling").isString()) ||
 			    std::any_of(next.begin(), next.end(), [&](const Row &r) { return r.name == name; }))
 				return fail("Invalid profile record; file preserved.");
 			next.append({name, cfg});
@@ -228,6 +230,7 @@ private:
 			(!c.embedding && QDir::isAbsolutePath(c.mtpDraftPath) && c.mtpDraftPath.size() <= 4096)) &&
 		       (c.imageMaxTokens == 0 ||
 			(!c.projectorPath.isEmpty() && c.imageMaxTokens >= 70 && c.imageMaxTokens <= 1120)) &&
+		       ManagedModel::validEmbeddingPooling(c.embedding, c.embeddingPooling) &&
 		       c.mtpDraftMax >= 1 && c.mtpDraftMax <= 64 &&
 		       (!c.selfSpec || (!c.embedding && c.mtpDraftPath.isEmpty())) && c.gpuLayers >= 0 &&
 		       c.gpuLayers <= 999 && c.context >= 512 && c.context <= 32768 && c.threads >= 1 &&
@@ -265,6 +268,7 @@ private:
 						{"mtp_draft", c.mtpDraftPath},
 						{"mtp_draft_max", c.mtpDraftMax},
 						{"self_spec", c.selfSpec},
+						{"embedding_pooling", c.embeddingPooling},
 						{"image_max_tokens", c.imageMaxTokens}});
 		}
 		const auto data = QJsonDocument(QJsonObject{{"version", 1},

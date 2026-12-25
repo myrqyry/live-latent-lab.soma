@@ -41,7 +41,12 @@ public:
 		int imageMaxTokens = 0;
 		int mtpDraftMax = 3;
 		bool selfSpec = false;
+		QString embeddingPooling = "mean";
 	};
+	static bool validEmbeddingPooling(bool embedding, const QString &pooling)
+	{
+		return pooling == "mean" || (embedding && (pooling == "last" || pooling == "cls"));
+	}
 	struct Target {
 		quint16 port;
 		QString model, key;
@@ -120,6 +125,10 @@ public:
 			return false;
 		StateListenerNotification notification(listeners_);
 		stderrTail_.clear();
+		if (!validEmbeddingPooling(config.embedding, config.embeddingPooling)) {
+			status_ = "Choose mean, last-token or CLS pooling for an embedding model.";
+			return false;
+		}
 		if (config.mtpDraftMax < 1 || config.mtpDraftMax > 64) {
 			status_ = "Draft token budget must be from 1 to 64.";
 			return false;
@@ -230,7 +239,8 @@ public:
 			if (!config.projectorPath.isEmpty())
 				space_.files.append(
 					ArtifactStamp::read(QFileInfo(config.projectorPath).absoluteFilePath()));
-			space_.options = QString("raw-v1;mean;ctx=%1;gpu=%2;threads=%3;image=%4;projector=%5")
+			space_.options = QString("raw-v1;%1;ctx=%2;gpu=%3;threads=%4;image=%5;projector=%6")
+						 .arg(config.embeddingPooling)
 						 .arg(config.context)
 						 .arg(config.gpuLayers)
 						 .arg(config.threads)
@@ -262,7 +272,7 @@ public:
 				      "--threads",
 				      QString::number(config.threads)};
 		if (config.embedding)
-			arguments << "--embedding" << "--pooling" << "mean";
+			arguments << "--embedding" << "--pooling" << config.embeddingPooling;
 		else if (config.noThinking)
 			arguments << "--reasoning" << "off" << "--reasoning-budget" << "0";
 		if (!config.projectorPath.isEmpty()) {

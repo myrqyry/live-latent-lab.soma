@@ -314,6 +314,13 @@ public:
 		});
 		auto *context = spin("Context tokens", 512, 32768, 2048);
 		auto *threads = spin("CPU threads", 1, 64, 4);
+		auto *pooling = new QComboBox(this);
+		pooling->setObjectName("soma-model-embedding-pooling");
+		pooling->addItem("Mean", "mean");
+		pooling->addItem("Last token (BitNet, etc.)", "last");
+		pooling->addItem("CLS token", "cls");
+		pooling->setToolTip("Use the embedding model's documented pooling. Changing it creates a different local memory space.");
+		advancedForm->addRow("Embedding pooling", pooling);
 		auto *imageBudget = spin("Image token cap (0 = default)", 0, 1120, 0);
 		imageBudget->setObjectName("soma-model-image-tokens");
 		imageBudget->setSpecialValueText("Model default");
@@ -402,7 +409,8 @@ public:
 							  draft->text(),
 							  imageBudget->value(),
 							  draftMax->value(),
-							  selfSpec->isChecked()};
+							  selfSpec->isChecked(),
+							  pooling->currentData().toString()};
 		};
 		// Each role has independent unsaved settings. Never silently reuse
 		// generation weights or GPU layers when switching to embeddings.
@@ -425,6 +433,7 @@ public:
 			context->setValue(c.context);
 			threads->setValue(c.threads);
 			noThinking->setChecked(c.noThinking);
+			pooling->setCurrentIndex(pooling->findData(c.embeddingPooling));
 		};
 		connect(alternative, &QPushButton::clicked, this, [=] {
 			const auto options = runtime_->calibratedAlternatives(config());
@@ -555,6 +564,7 @@ public:
 			for (auto *button : browseButtons)
 				button->setEnabled(!running);
 			noThinking->setEnabled(!running && !embedding);
+			pooling->setEnabled(!running && embedding);
 			selfSpec->setEnabled(!running && !embedding);
 			projector->setEnabled(!running);
 			projectorBrowse->setEnabled(!running);

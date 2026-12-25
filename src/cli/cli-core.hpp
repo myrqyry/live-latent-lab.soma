@@ -57,7 +57,7 @@ inline const QList<Command> commands{
 	 0,
 	 {},
 	 {"name", "embedding", "executable", "model", "gpu_layers", "context", "threads", "no_thinking", "projector",
-	  "mtp_draft", "image_max_tokens", "mtp_draft_max", "self_spec"},
+	  "mtp_draft", "image_max_tokens", "mtp_draft_max", "self_spec", "embedding_pooling"},
 	 false,
 	 false,
 	 true},

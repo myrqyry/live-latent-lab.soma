@@ -1309,7 +1309,12 @@ int main(int argc, char **argv)
 	auto *embedResult = second->findChild<QPlainTextEdit *>("soma-embedding-result");
 	if (!role || !profileName || !save || !load || !profileList || !embed || !embedInput || !embedResult)
 		SOMA_TEST_FAIL(33);
+	auto *pooling=second->findChild<QComboBox *>("soma-model-embedding-pooling");
+	if(!pooling || pooling->isEnabled()) SOMA_TEST_FAIL(326);
 	role->setCurrentIndex(1);
+	if(!pooling->isEnabled() || pooling->currentData().toString()!="mean") SOMA_TEST_FAIL(327);
+	pooling->setCurrentIndex(pooling->findData("last"));
+	qputenv("SOMA_TEST_EMBEDDING_POOLING", "last");
 	if (!exe->text().isEmpty() || !modelPath->text().isEmpty())
 		SOMA_TEST_FAIL(74);
 	exe->setText(fixture);
@@ -1318,14 +1323,15 @@ int main(int argc, char **argv)
 	save->click();
 	soma::ModelProfiles restoredProfiles(profileDir.filePath("profiles.json"));
 	if (!restoredProfiles.load() || restoredProfiles.rows().size() != 1 ||
-	    !restoredProfiles.rows().first().config.embedding)
+	    !restoredProfiles.rows().first().config.embedding || restoredProfiles.rows().first().config.embeddingPooling != "last")
 		SOMA_TEST_FAIL(34);
 	role->setCurrentIndex(0);
+	if(pooling->isEnabled() || pooling->currentData().toString()!="mean") SOMA_TEST_FAIL(328);
 	exe->clear();
 	modelPath->clear();
 	profileList->setCurrentIndex(1);
 	load->click();
-	if (role->currentIndex() != 1 || exe->text() != fixture || modelPath->text() != modelFile.fileName() ||
+	if (role->currentIndex() != 1 || pooling->currentData().toString() != "last" || exe->text() != fixture || modelPath->text() != modelFile.fileName() ||
 	    runtime->embeddingModel().running())
 		SOMA_TEST_FAIL(35);
 	if (runtime->profiles().lastUsed(true) != "Fixture embeddings")

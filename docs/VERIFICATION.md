@@ -1,5 +1,16 @@
 # Verification and release boundaries
 
+## Hosted checkpoint — December 25, 2026
+
+At source revision `4ad269e`, the [shared Soma qualification](https://github.com/myrqyry/live-latent-lab.soma/actions/runs/51788283449)
+passed its Linux OBS 32.2.0 caller job and collector. The separate
+[template build](https://github.com/myrqyry/live-latent-lab.soma/actions/runs/51788283512)
+passed Windows, Ubuntu and formatting; its macOS job was cancelled
+and release publication was skipped. This is historical source/build
+evidence, not qualification of an interactive macOS host or installed
+release. CPU embedding pooling has separate actual-model evidence in
+[BitNet qualification](BITNET.md).
+
 ## Unified source qualification
 
 The Linux OpenCV/CLI-enabled configuration registers 31 tests and passes all
